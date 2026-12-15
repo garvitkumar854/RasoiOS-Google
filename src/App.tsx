@@ -1,0 +1,81 @@
+import React, { useEffect, useState } from 'react';
+import { apiRequest } from './lib/api';
+import { RouterProvider, useRouter } from './lib/router';
+import { ThemeProvider } from './lib/theme';
+import { ForgotPasswordPage, LoginPage, MePayload, OnboardingPage, RegisterPage } from './pages/AuthPages';
+import { CustomerQrPage } from './pages/CustomerQrPage';
+import { PublicSite } from './pages/PublicSite';
+import { RestaurantShell } from './pages/RestaurantShell';
+import { SuperAdminPage } from './pages/SuperAdminPage';
+
+function AppRoutes() {
+  const { pathname, navigate } = useRouter();
+  const [me, setMe] = useState<MePayload | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    apiRequest<MePayload>('/auth/me')
+      .then((res) => setMe(res))
+      .catch(() => setMe(null))
+      .finally(() => setAuthChecked(true));
+  }, []);
+
+  // Customer QR route: /r/:slug/table/:token
+  const qrMatch = pathname.match(/^\/r\/([^/]+)\/table\/([^/]+)$/);
+  if (qrMatch) {
+    return <CustomerQrPage slug={decodeURIComponent(qrMatch[1])} token={decodeURIComponent(qrMatch[2])} />;
+  }
+
+  // Super Admin routes
+  if (pathname.startsWith('/admin')) {
+    return <SuperAdminPage route={pathname} />;
+  }
+
+  // Auth & Onboarding routes
+  if (pathname === '/register') {
+    return <RegisterPage onAuthenticated={(nextMe) => setMe(nextMe)} />;
+  }
+  if (pathname === '/login') {
+    return <LoginPage onAuthenticated={(nextMe) => setMe(nextMe)} />;
+  }
+  if (pathname === '/forgot-password') {
+    return <ForgotPasswordPage />;
+  }
+  if (pathname === '/onboarding') {
+    if (!authChecked) return null;
+    if (!me) {
+      navigate('/login', true);
+      return null;
+    }
+    return <OnboardingPage me={me} onOnboarded={(nextMe) => setMe(nextMe)} />;
+  }
+
+  // Authenticated Restaurant Workspace routes
+  if (pathname.startsWith('/app')) {
+    if (!authChecked) {
+      return (
+        <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#121110] flex items-center justify-center text-sm text-[#635D56] dark:text-[#A8A096]">
+          Loading workspace...
+        </div>
+      );
+    }
+    if (!me) {
+      return <LoginPage onAuthenticated={(nextMe) => setMe(nextMe)} />;
+    }
+    return <RestaurantShell route={pathname} me={me} onMeChange={setMe} />;
+  }
+
+  // Public Marketing Website routes
+  const publicRoutes = ['/', '/features', '/pricing', '/about', '/contact', '/terms', '/privacy'];
+  return <PublicSite route={publicRoutes.includes(pathname) ? pathname : '/'} />;
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <RouterProvider>
+        <AppRoutes />
+      </RouterProvider>
+    </ThemeProvider>
+  );
+}
