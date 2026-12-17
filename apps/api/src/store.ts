@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import {
   AuditLog,
   BackupJob,
@@ -36,7 +34,16 @@ import {
   User,
 } from '../../../packages/shared/src/types.js';
 import { generateId, generateOpaqueToken, hashPassword, sha256Hex } from './crypto.js';
-import { getSupabaseAdminClient } from './supabase.js';
+import {
+  BlobStore,
+  FileBlobStore,
+  FileStateBackend,
+  MemoryBlobStore,
+  StateBackend,
+  SupabaseBlobStore,
+  SupabaseStateBackend,
+} from './persistence.js';
+import { getSupabaseConfig } from './supabase.js';
 
 export interface SessionRecord {
   tokenHash: string;
@@ -77,17 +84,14 @@ export interface StoreState {
   bills: Bill[];
   payments: Payment[];
   backupJobs: BackupJob[];
-  backupBlobs: Record<string, string>;
+  /** @deprecated backups now live in Supabase Storage / local files. Only read once to migrate old data. */
+  backupBlobs?: Record<string, string>;
   auditLogs: AuditLog[];
   supportRequests: SupportRequest[];
   notifications: NotificationRecord[];
   platformSettings: PlatformSettings;
   superAdminClaimedHash: string | null;
 }
-
-const IS_VERCEL = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
-const DATA_DIR = IS_VERCEL ? '/tmp/rasoios-data' : path.resolve(process.cwd(), 'data');
-const STORE_FILE = path.join(DATA_DIR, 'rasoios-dev-store.json');
 
 function addDaysIso(days: number): string {
   return new Date(Date.now() + days * 86400_000).toISOString();
@@ -196,7 +200,6 @@ function createInitialSeedState(): StoreState {
     bills: [],
     payments: [],
     backupJobs: [],
-    backupBlobs: {},
     auditLogs: [],
     supportRequests: [],
     notifications: [],
@@ -748,327 +751,150 @@ function createInitialSeedState(): StoreState {
   return baseState;
 }
 
+/** Thrown when another server instance saved first. The client retries automatically. */
+export class StoreConflictError extends Error {
+  statusCode = 409;
+  code = 'CONCURRENT_UPDATE';
+  constructor(message = 'Data was changed by someone else at the same time. Please retry.') {
+    super(message);
+  }
+}
+
+export class StoreSyncError extends Error {
+  statusCode = 503;
+  code = 'STORAGE_UNAVAILABLE';
+  constructor(detail: string) {
+    super(`Could not save to the database: ${detail}`);
+  }
+}
+
+export interface DataStoreOptions {
+  backend: StateBackend<StoreState> | null;
+  blobs: BlobStore;
+}
+
+/**
+ * Holds the whole application state in memory and persists it through a
+ * StateBackend (Supabase / local file). See persistence.ts for the rules.
+ *
+ * Request lifecycle (driven by the API router):
+ *   ensureLoaded()  -> state is fresh (version checked against storage)
+ *   ...domain code mutates state and calls save()...
+ *   flush()         -> one compare-and-swap write before the response is sent
+ */
 export class DataStoreManager {
   private state: StoreState;
-  private persistToDisk: boolean;
-  private stateVersion = 0;
-  private remoteLoaded = false;
-  private writeChain: Promise<void> = Promise.resolve();
+  private version = 0; // storage version that `state` is based on; 0 = nothing stored yet
+  private loaded = false;
   private dirty = false;
   private lastSyncError: string | null = null;
+  readonly blobs: BlobStore;
+  private backend: StateBackend<StoreState> | null;
 
-  constructor(persistToDisk = true) {
-    this.persistToDisk = persistToDisk;
-    this.state = this.loadLocal();
+  constructor(options: DataStoreOptions) {
+    this.backend = options.backend;
+    this.blobs = options.blobs;
+    this.state = createInitialSeedState();
   }
 
-  private loadLocal(): StoreState {
-    if (this.persistToDisk && fs.existsSync(STORE_FILE)) {
-      try {
-        const raw = fs.readFileSync(STORE_FILE, 'utf-8');
-        return JSON.parse(raw) as StoreState;
-      } catch {
-        // Fallback to fresh seed if corrupted
-      }
+  private async loadFull(): Promise<void> {
+    if (!this.backend) return;
+    const remote = await this.backend.load();
+    if (remote) {
+      this.state = remote.state;
+      this.version = remote.version;
+      this.loaded = true;
+      await this.migrateLegacyBlobs();
+      return;
     }
-    const seed = createInitialSeedState();
-    if (this.persistToDisk && !getSupabaseAdminClient()) {
-      this.writeLocalFile(seed);
-    }
-    return seed;
-  }
-
-  private writeLocalFile(targetState: StoreState): void {
-    if (!this.persistToDisk) return;
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(STORE_FILE, JSON.stringify(targetState, null, 2), 'utf-8');
-    } catch {
-      // Safe no-op if underlying container filesystem is read-only
+    // First run on an empty database: create the initial state.
+    const initial = createInitialSeedState();
+    const result = await this.backend.save(initial, 0);
+    if (result.ok) {
+      this.state = initial;
+      this.version = result.version;
+      this.loaded = true;
+    } else {
+      // Another instance bootstrapped at the same moment -> just load theirs.
+      await this.loadFull();
     }
   }
 
-  private async mirrorRelationalTables(state: StoreState): Promise<void> {
-    const admin = getSupabaseAdminClient();
-    if (!admin) return;
-    try {
-      if (state.subscriptionHistory && state.plans.length > 0) {
-        await admin.from('subscription_plans').upsert(
-          state.plans.map((p) => ({
-            id: p.id,
-            code: p.code,
-            name: p.name,
-            tagline: p.tagline,
-            monthly_inr: p.monthlyInr,
-            yearly_inr: p.yearlyInr,
-            trial_days: p.trialDays,
-            is_free: p.isFree,
-            is_active: p.isActive,
-          })),
-          { onConflict: 'id' }
-        );
-      }
-
-      if (state.users.length > 0) {
-        await admin.from('users').upsert(
-          state.users.map((u) => ({
-            id: u.id,
-            normalized_email: u.normalizedEmail,
-            name: u.name,
-            mobile: u.mobile,
-            password_hash: u.passwordHash,
-            email_verified_at: u.emailVerifiedAt,
-            is_platform_admin: u.isPlatformAdmin,
-            created_at: u.createdAt,
-          })),
-          { onConflict: 'id' }
-        );
-      }
-
-      if (state.trialEligibility.length > 0) {
-        await admin.from('trial_eligibility').upsert(
-          state.trialEligibility.map((t) => ({
-            normalized_email_hash: t.normalizedEmailHash,
-            trial_used_at: t.trialUsedAt,
-            first_restaurant_id: t.firstRestaurantId,
-            retention_until: t.retentionUntil,
-          })),
-          { onConflict: 'normalized_email_hash' }
-        );
-      }
-
-      if (state.restaurants.length > 0) {
-        await admin.from('restaurants').upsert(
-          state.restaurants.map((r) => ({
-            id: r.id,
-            slug: r.slug,
-            name: r.name,
-            description: r.description,
-            business_email: r.businessEmail,
-            contact_number: r.contactNumber,
-            address: r.address,
-            city: r.city,
-            state: r.state,
-            postal_code: r.postalCode,
-            country: r.country,
-            gstin: r.gstin,
-            currency: r.currency,
-            timezone: r.timezone,
-            status: r.status,
-            last_active_at: r.lastActiveAt,
-            created_at: r.createdAt,
-          })),
-          { onConflict: 'id' }
-        );
-      }
-
-      if (state.categories.length > 0) {
-        await admin.from('menu_categories').upsert(
-          state.categories.map((c) => ({
-            id: c.id,
-            restaurant_id: c.restaurantId,
-            name: c.name,
-            hindi_name: c.hindiName,
-            display_order: c.displayOrder,
-            is_active: c.isActive,
-          })),
-          { onConflict: 'id' }
-        );
-      }
-
-      if (state.menuItems.length > 0) {
-        await admin.from('menu_items').upsert(
-          state.menuItems.map((m) => ({
-            id: m.id,
-            restaurant_id: m.restaurantId,
-            category_id: m.categoryId,
-            name: m.name,
-            hindi_name: m.hindiName,
-            description: m.description,
-            price_inr: m.priceInr,
-            is_veg: m.isVeg,
-            spice_level: m.spiceLevel,
-            is_bestseller: m.isBestseller,
-            is_available: m.isAvailable,
-            out_of_stock: m.outOfStock,
-            display_order: m.displayOrder,
-          })),
-          { onConflict: 'id' }
-        );
-      }
-
-      if (state.orders.length > 0) {
-        await admin.from('orders').upsert(
-          state.orders.map((o) => ({
-            id: o.id,
-            restaurant_id: o.restaurantId,
-            branch_id: o.branchId,
-            table_id: o.tableId,
-            order_number: o.orderNumber,
-            idempotency_key: o.idempotencyKey,
-            source: o.source,
-            status: o.status,
-            guest_name: o.guestName,
-            guest_phone: o.guestPhone,
-            notes: o.notes,
-            created_at: o.createdAt,
-            updated_at: o.updatedAt,
-          })),
-          { onConflict: 'id' }
-        );
-      }
-
-      if (state.bills.length > 0) {
-        await admin.from('bills').upsert(
-          state.bills.map((b) => ({
-            id: b.id,
-            restaurant_id: b.restaurantId,
-            order_id: b.orderId,
-            bill_number: b.billNumber,
-            subtotal_inr: b.subtotalInr,
-            discount_inr: b.discountInr,
-            service_charge_inr: b.serviceChargeInr,
-            cgst_inr: b.cgstInr,
-            sgst_inr: b.sgstInr,
-            total_payable_inr: b.totalPayableInr,
-            payment_status: b.paymentStatus,
-            created_at: b.createdAt,
-          })),
-          { onConflict: 'id' }
-        );
-      }
-
-      if (state.payments.length > 0) {
-        await admin.from('payments').upsert(
-          state.payments.map((p) => ({
-            id: p.id,
-            restaurant_id: p.restaurantId,
-            bill_id: p.billId,
-            method: p.method,
-            amount_inr: p.amountInr,
-            reference_id: p.referenceId,
-            status: p.status,
-            verified_by_user_id: p.verifiedByUserId,
-            created_at: p.createdAt,
-          })),
-          { onConflict: 'id' }
-        );
-      }
-    } catch {
-      // Relational mirror is best-effort alongside primary atomic JSONB store
+  /** Older builds kept backup ZIPs (base64) inside the state. Move them to blob storage once. */
+  private async migrateLegacyBlobs(): Promise<void> {
+    const legacy = this.state.backupBlobs;
+    if (!legacy || Object.keys(legacy).length === 0) return;
+    for (const [jobId, base64] of Object.entries(legacy)) {
+      const job = this.state.backupJobs.find((j) => j.id === jobId);
+      if (!job) continue;
+      await this.blobs.put(`${job.restaurantId}/${jobId}.zip`, Buffer.from(base64, 'base64'));
     }
+    delete this.state.backupBlobs;
+    this.dirty = true;
   }
 
   async ensureLoaded(): Promise<void> {
-    if (!this.persistToDisk) return;
-    const admin = getSupabaseAdminClient();
-    if (!admin) return;
-
-    // On serverless (Vercel) or cold start, always verify remote state version
-    if (this.remoteLoaded && !IS_VERCEL) return;
-
+    if (!this.backend) return;
     try {
-      const { data, error } = await admin
-        .from('rasoios_app_state')
-        .select('state_json, version')
-        .eq('id', 'primary')
-        .maybeSingle();
-
-      if (error) {
-        this.lastSyncError = error.message;
-        return;
-      }
-
-      if (!data) {
-        // First time bootstrapping this Supabase database
-        const initial = createInitialSeedState();
-        this.state = initial;
-        this.stateVersion = 1;
-        this.remoteLoaded = true;
-        const { error: insertErr } = await admin.from('rasoios_app_state').upsert({
-          id: 'primary',
-          state_json: initial,
-          version: 1,
-          updated_at: new Date().toISOString(),
-        });
-        if (insertErr) {
-          this.lastSyncError = insertErr.message;
-        } else {
-          this.lastSyncError = null;
-          await this.mirrorRelationalTables(initial);
-        }
-        return;
-      }
-
-      const remoteVersion = Number(data.version || 1);
-      if (!this.remoteLoaded || remoteVersion > this.stateVersion) {
-        this.state = data.state_json as StoreState;
-        this.stateVersion = remoteVersion;
-        this.remoteLoaded = true;
+      if (!this.loaded) {
+        await this.loadFull();
+      } else if (this.backend.name !== 'local-file') {
+        // (a local file is owned by this single process, so it never needs re-checking)
+        // Another server instance (e.g. another Vercel function) may have saved. One tiny query.
+        const remoteVersion = await this.backend.readVersion();
+        if (remoteVersion !== null && remoteVersion !== this.version) await this.loadFull();
       }
       this.lastSyncError = null;
     } catch (err) {
-      this.lastSyncError = err instanceof Error ? err.message : 'Supabase load error';
+      this.lastSyncError = err instanceof Error ? err.message : 'Storage load error';
+      throw new StoreSyncError(this.lastSyncError);
     }
   }
 
-  private async persistToSupabaseSnapshot(): Promise<void> {
-    const admin = getSupabaseAdminClient();
-    if (!admin || !this.persistToDisk) return;
-
-    const snapshot = this.state;
-    const nextVersion = Math.max(this.stateVersion, 1);
-
-    const { error } = await admin.from('rasoios_app_state').upsert({
-      id: 'primary',
-      state_json: snapshot,
-      version: nextVersion,
-      updated_at: new Date().toISOString(),
-    });
-
-    if (error) {
-      this.lastSyncError = error.message;
-      throw new Error(`Supabase sync failed: ${error.message}`);
-    }
-    this.lastSyncError = null;
-    this.remoteLoaded = true;
-    await this.mirrorRelationalTables(snapshot);
-  }
-
-  save(nextState?: StoreState): void {
-    if (nextState) {
-      this.state = nextState;
-    }
-    if (!this.persistToDisk) return;
-
-    this.stateVersion += 1;
+  /** Domain code calls this after changing state. The write happens in flush(). */
+  save(): void {
     this.dirty = true;
+  }
 
-    const admin = getSupabaseAdminClient();
-    if (!admin) {
-      this.writeLocalFile(this.state);
-      this.dirty = false;
-      return;
-    }
+  isDirty(): boolean {
+    return this.dirty;
+  }
 
-    this.writeChain = this.writeChain
-      .catch(() => {})
-      .then(async () => {
-        if (!this.dirty) return;
-        this.dirty = false;
-        await this.persistToSupabaseSnapshot();
-      });
+  /** Drop in-memory changes; the next ensureLoaded() re-reads storage. */
+  invalidate(): void {
+    this.dirty = false;
+    this.loaded = false;
   }
 
   async flush(): Promise<void> {
-    if (!this.persistToDisk) return;
-    if (getSupabaseAdminClient()) {
-      await this.writeChain;
+    if (!this.dirty) return;
+    if (!this.backend) {
+      this.dirty = false;
+      return;
     }
+    try {
+      const result = await this.backend.save(this.state, this.version);
+      if (result.ok) {
+        this.version = result.version;
+        this.dirty = false;
+        this.lastSyncError = null;
+        return;
+      }
+    } catch (err) {
+      this.invalidate();
+      this.lastSyncError = err instanceof Error ? err.message : 'Storage write error';
+      throw new StoreSyncError(this.lastSyncError);
+    }
+    this.invalidate();
+    throw new StoreConflictError();
   }
 
   getLastSyncError(): string | null {
     return this.lastSyncError;
+  }
+
+  getBackendName(): string {
+    return this.backend ? this.backend.name : 'none';
   }
 
   getState(): StoreState {
@@ -1086,8 +912,16 @@ const IS_TEST_RUNTIME =
   process.execArgv.some((arg) => arg.includes('--test')) ||
   process.argv.some((arg) => arg.endsWith('.test.ts'));
 
-export const store = new DataStoreManager(!IS_TEST_RUNTIME);
+function createDefaultStore(): DataStoreManager {
+  if (IS_TEST_RUNTIME) return createIsolatedTestStore();
+  if (getSupabaseConfig().mode === 'supabase') {
+    return new DataStoreManager({ backend: new SupabaseStateBackend<StoreState>(), blobs: new SupabaseBlobStore() });
+  }
+  return new DataStoreManager({ backend: new FileStateBackend<StoreState>(), blobs: new FileBlobStore() });
+}
 
 export function createIsolatedTestStore(): DataStoreManager {
-  return new DataStoreManager(false);
+  return new DataStoreManager({ backend: null, blobs: new MemoryBlobStore() });
 }
+
+export const store = createDefaultStore();

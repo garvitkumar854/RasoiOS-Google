@@ -20,12 +20,36 @@ export class ApiClientError extends Error {
   }
 }
 
+const MAX_CONFLICT_RETRIES = 3;
+
+/**
+ * When two people save at the exact same moment the server answers 409 CONCURRENT_UPDATE
+ * (nothing was stored). Retrying is safe, so we do it automatically a few times.
+ */
 export async function apiRequest<T>(
   path: string,
   options: {
     method?: string;
     body?: unknown;
   } = {}
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await apiRequestOnce<T>(path, options);
+    } catch (err) {
+      const isConflict = err instanceof ApiClientError && err.code === 'CONCURRENT_UPDATE';
+      if (!isConflict || attempt >= MAX_CONFLICT_RETRIES) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 120 * (attempt + 1) + Math.random() * 180));
+    }
+  }
+}
+
+async function apiRequestOnce<T>(
+  path: string,
+  options: {
+    method?: string;
+    body?: unknown;
+  }
 ): Promise<T> {
   const headers: Record<string, string> = {
     'X-Requested-With': 'RasoiOS-Client',

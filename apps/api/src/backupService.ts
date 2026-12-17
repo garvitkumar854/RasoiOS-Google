@@ -16,6 +16,7 @@ import {
   TableQrToken,
 } from '../../../packages/shared/src/types.js';
 import { generateId, sha256Hex } from './crypto.js';
+import type { BlobStore } from './persistence.js';
 import { StoreState } from './store.js';
 
 export const BACKUP_ARCHIVE_VERSION = '1.0.0';
@@ -51,8 +52,14 @@ function toCsv(headers: string[], rows: (string | number | boolean | null | unde
   return [headers.join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
 }
 
+/** Where a backup ZIP lives inside the blob store (Supabase Storage bucket / local folder). */
+export function backupBlobKey(job: Pick<BackupJob, 'restaurantId' | 'id'>): string {
+  return `${job.restaurantId}/${job.id}.zip`;
+}
+
 export async function buildTenantBackupArchive(
   state: StoreState,
+  blobs: BlobStore,
   restaurantId: string,
   actorUserId: string,
   kind: 'MANUAL' | 'PRE_RESTORE_SNAPSHOT' = 'MANUAL'
@@ -182,8 +189,9 @@ export async function buildTenantBackupArchive(
     createdAt: createdAtUtc,
   };
 
+  // Upload first: if storage fails we must not record a backup that has no file.
+  await blobs.put(backupBlobKey(job), Buffer.from(zipBase64, 'base64'));
   state.backupJobs.unshift(job);
-  state.backupBlobs[job.id] = zipBase64;
   return { job, zipBase64 };
 }
 
@@ -285,6 +293,7 @@ export async function parseAndVerifyBackupArchive(
 
 export async function executeSafeTenantRestore(
   state: StoreState,
+  blobs: BlobStore,
   expectedRestaurantId: string,
   actorUserId: string,
   zipBase64: string
@@ -292,7 +301,7 @@ export async function executeSafeTenantRestore(
   const { preview, payload } = await parseAndVerifyBackupArchive(zipBase64, expectedRestaurantId);
 
   // Automatic pre-restore snapshot of current state
-  const snapshot = await buildTenantBackupArchive(state, expectedRestaurantId, actorUserId, 'PRE_RESTORE_SNAPSHOT');
+  const snapshot = await buildTenantBackupArchive(state, blobs, expectedRestaurantId, actorUserId, 'PRE_RESTORE_SNAPSHOT');
 
   // Force all restored records to belong strictly to expectedRestaurantId (defense in depth)
   const rid = expectedRestaurantId;

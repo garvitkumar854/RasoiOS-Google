@@ -117,7 +117,9 @@ export function SuperAdminPage({ route }: { route: string }) {
             <p className="text-xs text-[#635D56] dark:text-[#A8A096]">
               {claimStatus?.configured
                 ? 'Sign in with your platform Super Admin credentials. Tenant orders and customer PII are restricted by design.'
-                : 'No Super Admin passcode is set yet. Claim this console by choosing an admin email and passcode (min 8 chars).'}
+                : claimStatus?.mode === 'env-required'
+                  ? 'Super Admin is not configured on this server. Add SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSCODE to the server environment variables, then redeploy.'
+                  : 'No Super Admin passcode is set yet. Claim this console by choosing an admin email and passcode (min 8 chars).'}
             </p>
             {err && <AlertBanner tone="error" message={err} />}
             <form onSubmit={handleAdminAuth} className="space-y-4">
@@ -125,18 +127,6 @@ export function SuperAdminPage({ route }: { route: string }) {
               <Input label="Passcode" type="password" minLength={8} required value={passcode} onChange={(e) => setPasscode(e.target.value)} />
               <Button type="submit" className="w-full">
                 {claimStatus?.configured ? 'Access Super Admin Console' : 'Claim & Initialize Super Admin'}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="w-full text-xs text-[#635D56] dark:text-[#A8A096]"
-                onClick={() => {
-                  setEmail('admin@rasoios.in');
-                  setPasscode('AdminPass@2026');
-                }}
-              >
-                Auto-fill Suggested Admin Credentials
               </Button>
             </form>
           </Panel>

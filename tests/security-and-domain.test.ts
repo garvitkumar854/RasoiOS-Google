@@ -110,8 +110,8 @@ test('Cross-tenant isolation: Restaurant A cannot access or mutate Restaurant B 
 
   // Backup cross-tenant download & restore MUST be denied
   const backupB = await svc.createBackup(ctxB);
-  assert.throws(() => svc.downloadBackup(ctxA, backupB.id), DomainError);
-  const bZip = svc.downloadBackup(ctxB, backupB.id).buffer.toString('base64');
+  await assert.rejects(() => svc.downloadBackup(ctxA, backupB.id), DomainError);
+  const bZip = (await svc.downloadBackup(ctxB, backupB.id)).buffer.toString('base64');
   await assert.rejects(() => svc.executeRestore(ctxA, bZip), (err: Error & { statusCode?: number }) => err.statusCode === 403);
   assert.ok(restA.id !== restB.id);
 });
@@ -239,7 +239,7 @@ test('Backup and safe restore restores Restaurant A without affecting Restaurant
 
   // Create backup for Restaurant A
   const jobA = await svc.createBackup(ctxA);
-  const zipBase64 = svc.downloadBackup(ctxA, jobA.id).buffer.toString('base64');
+  const zipBase64 = (await svc.downloadBackup(ctxA, jobA.id)).buffer.toString('base64');
 
   // Modify Restaurant A after backup
   svc.createMenuItem(ctxA, { categoryId: catA.id, name: 'Added After Backup', priceInr: '999.00' });
@@ -257,4 +257,47 @@ test('Backup and safe restore restores Restaurant A without affecting Restaurant
   const menuBAfter = svc.listMenu(ctxB);
   assert.equal(menuBAfter.items.length, 1);
   assert.equal(menuBAfter.items[0].name, 'Original Dish B');
+});
+
+// ---------------------------------------------------------------------------
+// Persistence: safe saves when several server instances share one database
+// ---------------------------------------------------------------------------
+import { DataStoreManager, StoreConflictError, StoreState } from '../apps/api/src/store';
+import { MemoryBlobStore, MemoryStateBackend } from '../apps/api/src/persistence';
+
+test('Two server instances cannot silently overwrite each other (compare-and-swap)', async () => {
+  const shared = new MemoryStateBackend<StoreState>();
+  const blobs = new MemoryBlobStore();
+  const a = new DataStoreManager({ backend: shared, blobs });
+  const b = new DataStoreManager({ backend: shared, blobs });
+  await a.ensureLoaded();
+  await b.ensureLoaded();
+
+  // Both instances change data from the same starting version.
+  a.getState().platformSettings.supportEmail = 'from-a@example.com';
+  a.save();
+  b.getState().platformSettings.supportEmail = 'from-b@example.com';
+  b.save();
+
+  await a.flush(); // first writer wins
+  await assert.rejects(() => b.flush(), StoreConflictError); // second is told to retry, not lost silently
+
+  // After the conflict B reloads A's data and can safely redo its change.
+  await b.ensureLoaded();
+  assert.equal(b.getState().platformSettings.supportEmail, 'from-a@example.com');
+  b.getState().platformSettings.supportEmail = 'from-b@example.com';
+  b.save();
+  await b.flush();
+
+  await a.ensureLoaded(); // cheap version check -> picks up B's change
+  assert.equal(a.getState().platformSettings.supportEmail, 'from-b@example.com');
+});
+
+test('Backups are stored in blob storage, not inside the app state', async () => {
+  const { svc, ctxA, storeManager } = setupTwoTenants();
+  const job = await svc.createBackup(ctxA);
+  assert.equal(storeManager.getState().backupBlobs, undefined);
+  const file = await svc.downloadBackup(ctxA, job.id);
+  assert.ok(file.buffer.length > 100);
+  assert.equal(JSON.stringify(storeManager.getState()).includes('UEsDB'), false); // no base64 zip in state
 });

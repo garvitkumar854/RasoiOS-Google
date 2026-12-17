@@ -55,39 +55,37 @@ async function startServer() {
     });
   }
 
-  await store.ensureLoaded();
+  let storageSummary = 'Local file (data/rasoios-dev-store.json) - add Supabase keys in .env to use the cloud database';
+  try {
+    await store.ensureLoaded();
+  } catch {
+    // reported below via the health check
+  }
   const sbConfig = getSupabaseConfig();
-  const sbHealth = await checkSupabaseHealth();
-  const demoEnabled = store
-    .getState()
-    .users.some((u) => u.normalizedEmail === 'owner@spicecourtyard.in');
+  if (sbConfig.isConfigured) {
+    const sbHealth = await checkSupabaseHealth();
+    if (sbHealth.setupPending) {
+      storageSummary = 'Supabase connected, BUT setup is missing -> run database/supabase_setup.sql in the Supabase SQL Editor';
+    } else if (sbHealth.reachable) {
+      storageSummary = 'Supabase connected (database + backup storage OK)';
+    } else {
+      storageSummary = `Supabase ERROR: ${sbHealth.error || 'unable to reach Supabase'}`;
+    }
+  }
+  const demoEnabled = store.getState().users.some((u) => u.normalizedEmail === 'owner@spicecourtyard.in');
+  const superAdminReady = Boolean(process.env.SUPER_ADMIN_EMAIL && process.env.SUPER_ADMIN_PASSCODE);
 
   const port = Number(process.env.PORT || 3000);
   app.listen(port, '0.0.0.0', () => {
-    let storageSummary = 'Local JSON store (data/rasoios-dev-store.json)';
-    if (sbConfig.mode === 'supabase') {
-      if (sbHealth.setupPending) {
-        storageSummary = 'Supabase connected, BUT tables missing -> Run database/supabase_setup.sql in Supabase SQL Editor!';
-      } else if (sbHealth.reachable) {
-        storageSummary = 'Supabase PostgreSQL connected (rasoios_app_state OK)';
-      } else {
-        storageSummary = `Supabase error: ${sbHealth.error || 'Unable to reach Supabase'}`;
-      }
-    } else if (sbConfig.isConfigured && !sbConfig.hasAdminAccess) {
-      storageSummary = 'Local JSON store (add SUPABASE_SERVICE_ROLE_KEY in .env to enable Supabase writes)';
-    }
-
     console.log('');
     console.log('============================================================');
     console.log('RasoiOS Server Ready');
     console.log(`Local App:      http://localhost:${port}`);
     console.log(`Health Check:   http://localhost:${port}/api/health`);
-    console.log(`Sign In:        http://localhost:${port}/login`);
-    console.log(`Register:       http://localhost:${port}/register`);
-    console.log(`Super Admin:    http://localhost:${port}/admin`);
     console.log(`Environment:    ${isProd ? 'production' : 'development'}`);
     console.log(`Storage:        ${storageSummary}`);
-    console.log(`Demo Accounts:  ${demoEnabled ? 'Enabled (owner@spicecourtyard.in / DemoPass@2026)' : 'Disabled (clean production)'}`);
+    console.log(`Super Admin:    ${superAdminReady ? 'configured (/admin)' : 'NOT configured - set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSCODE in .env'}`);
+    console.log(`Demo Accounts:  ${demoEnabled ? 'Enabled (owner@spicecourtyard.in / DemoPass@2026)' : 'Disabled'}`);
     console.log('============================================================');
     console.log('');
   });

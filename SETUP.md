@@ -1,185 +1,137 @@
-# RasoiOS — Quick & Complete Setup Guide
+# RasoiOS - Setup Guide (simple steps)
 
-This guide explains how RasoiOS is structured, how to run it locally on your PC, how to integrate Supabase, and how to deploy it on Vercel with zero errors.
-
----
-
-## 1. Why Was It "Multi-Project" & How We Fixed It
-
-### Why Vercel Showed Multi-Project / Services Mode
-Earlier, the repository had an extra subfolder (`apps/web`) with its own `package.json`. When Vercel saw **two** `package.json` files in the same repository, it assumed you were running a complex microservices monorepo and suggested the "Vercel Services" configuration with internal bindings and port routing.
-
-### The Fix
-We removed the redundant `apps/web` folder and unified everything into a **single, clean full-stack project**:
-- **Frontend**: High-performance React SPA built with Vite (`src/`).
-- **Backend API**: Modular multi-tenant Express REST API (`apps/api/` and `api/index.ts`).
-- **Single `vercel.json`**: Standard 1-click Vercel deployment with zero service-binding headaches.
+Follow the parts in order. **Part 1 (Supabase) is needed once.** Then do Part 2 (your PC) and/or Part 3 (Vercel).
 
 ---
 
-## 2. Instant Direct Sign-In (Zero Friction)
+## What does RasoiOS use from Supabase?
 
-You can sign in directly without typing or manual email verification:
+Only **two** things, and only from the server (your browser never talks to Supabase):
 
-### A. 1-Click Direct Demo Logins (`/login`)
-Visit `http://localhost:3000/login` and click any of the 4 direct buttons:
-| Role | Email | Password | What You Can Access |
-|---|---|---|---|
-| **Tenant A Owner** | `owner@spicecourtyard.in` | `DemoPass@2026` | Full restaurant workspace (Spice Courtyard) |
-| **Tenant B Owner** | `owner@dakshincoastal.in` | `DemoPass@2026` | Isolated second restaurant (Dakshin Coastal) |
-| **Tenant A Waiter** | `waiter@spicecourtyard.in` | `DemoPass@2026` | Waiter POS & table ordering floor view |
-| **Tenant A Chef** | `chef@spicecourtyard.in` | `DemoPass@2026` | Real-time Kitchen Display System (KDS) |
+| Supabase feature | What RasoiOS stores there | Name |
+|---|---|---|
+| **Database (Postgres)** | All app data (users, restaurants, menu, orders, bills...) as one JSON document | table `rasoios_app_state` + function `rasoios_save_state` |
+| **Storage** | Restaurant backup `.zip` files | private bucket `rasoios-backups` |
 
-### B. Direct Sign-In on Registration (`/register`)
-When you register a new restaurant owner at `/register`, your account is **automatically verified and signed in directly** into the restaurant setup wizard (`/onboarding`). No email verification code is required.
+RasoiOS does **not** use Supabase Auth, Realtime, Edge Functions, the `anon`/publishable key, or `DATABASE_URL`.
+You can ignore the `POSTGRES_*`, `*_ANON_KEY`, `*_PUBLISHABLE_KEY` and `SUPABASE_JWT_SECRET` variables that the Vercel integration adds.
 
-### C. Direct Super Admin Sign-In (`/admin`)
-Visit `http://localhost:3000/admin`.
-Click **"Auto-fill Suggested Admin Credentials"** (`admin@rasoios.in` / `AdminPass@2026`) and click submit to access platform governance, tenant accounts, and subscription plans.
+The `.sql` script in Part 1 creates everything. You do not create tables by hand.
 
 ---
 
-## 3. Supabase Database Integration (Free Tier)
+## Part 1 - Prepare Supabase (once)
 
-RasoiOS runs locally with its built-in local store (`data/rasoios-dev-store.json`), but for cloud storage and Vercel production, connect free Supabase:
+1. Open your Supabase project (Dashboard).
+2. Left menu -> **SQL Editor** -> **New query**.
+3. Open the file `database/supabase_setup.sql` from this project, copy **everything**, paste it in the editor, click **Run**.
+4. You should see **Success. No rows returned.**
+5. Check: left menu -> **Table Editor** shows `rasoios_app_state`; left menu -> **Storage** shows bucket `rasoios-backups`.
 
-### Step 1: Create Supabase Project
-1. Go to [supabase.com](https://supabase.com) and create a free project (recommended region: **Mumbai `ap-south-1`**).
-2. Save your database password.
+You can run the script again any time; it will not delete data.
 
-### Step 2: Run the One-Click SQL Setup
-1. In Supabase Dashboard, open **SQL Editor → New Query**.
-2. Copy and paste the entire content of `database/supabase_setup.sql`.
-3. Click **Run**.
-   *(Expected output: `Success. No rows returned`)*.
-   This creates:
-   - `rasoios_app_state` (atomic runtime persistence table)
-   - Core tenant tables (`restaurants`, `menu_items`, `orders`, `bills`, `payments`, etc.)
-   - PostgreSQL Row Level Security (RLS) policies isolating tenants
-   - Media and backup storage buckets (`rasoios-media`, `rasoios-backups`)
-
-### Step 3: Copy Your Supabase Keys
-Go to **Project Settings → API** and copy:
-- **Project URL** → `SUPABASE_URL`
-- **anon public key** → `SUPABASE_ANON_KEY`
-- **service_role secret key** → `SUPABASE_SERVICE_ROLE_KEY`
+> If you ran an *older* version of this project's SQL, it created extra tables (`users`, `orders`, `payments`...) and a `rasoios-media` bucket that were never used. They are harmless. The end of the script has an optional commented block to remove them.
 
 ---
 
-## 4. Run on Your PC (Windows PowerShell / Mac / Linux)
+## Part 2 - Run on your PC
 
-### Step 1: Clone or Open Project Folder
-Open PowerShell or your terminal inside the project directory:
-```powershell
-cd E:\03_Development\Projects\RasoiOS-Google
-```
+1. Install Node.js 20 or newer (https://nodejs.org).
+2. Open a terminal in the project folder and run:
+   ```bash
+   npm install
+   ```
+3. Create your settings file:
+   - Windows PowerShell: `Copy-Item .env.example .env`
+   - Mac / Linux: `cp .env.example .env`
+4. Open `.env`.
+   - **Quick test without Supabase:** leave the two `SUPABASE_` lines empty. Data is kept in a local file `data/rasoios-dev-store.json`. Set `ALLOW_DEMO_SEED=true` to get demo restaurants.
+   - **With Supabase:** fill them in (get the values from *Project Settings -> API* in Supabase):
+     ```env
+     SUPABASE_URL="https://YOUR-PROJECT-REF.supabase.co"
+     SUPABASE_SERVICE_ROLE_KEY="the secret / service_role key"
+     ```
+     Use the **secret** key, never the public one. Never put it in front-end code or share it.
+   - Optional super admin for `/admin` (on your PC you may skip it and "claim" admin on first visit):
+     ```env
+     SUPER_ADMIN_EMAIL="you@example.com"
+     SUPER_ADMIN_PASSCODE="a-strong-passcode"
+     ```
+5. Start:
+   ```bash
+   npm run dev
+   ```
+6. The terminal prints a status box. The **Storage:** line tells you what is used:
+   - `Local file ...` -> not using Supabase (fine for testing)
+   - `Supabase connected (database + backup storage OK)` -> working
+   - `Supabase connected, BUT setup is missing` -> do Part 1 step 3
+   - `Supabase ERROR ...` -> check URL/key
+7. Open http://localhost:3000 and http://localhost:3000/api/health.
 
-### Step 2: Install Dependencies
-```powershell
-npm install
-```
-
-### Step 3: Create `.env` File
-Copy `.env.example`:
-- **Windows PowerShell**: `Copy-Item .env.example .env`
-- **macOS / Linux**: `cp .env.example .env`
-
-Generate a 64-character session secret:
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
-
-Fill in your `.env`:
-```env
-APP_URL="http://localhost:3000"
-
-# Supabase Keys (from Section 3)
-SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
-SUPABASE_ANON_KEY="your_anon_key"
-SUPABASE_SERVICE_ROLE_KEY="your_service_role_key"
-
-# Server Secrets
-SESSION_SECRET="your_generated_secret_string"
-SUPER_ADMIN_EMAIL="admin@yourdomain.com"
-SUPER_ADMIN_PASSCODE="AdminPass@2026"
-ALLOW_DEMO_SEED=true
-```
-
-### Step 4: Start Development Server
-```powershell
-npm run dev
-```
-
-**Expected terminal output:**
-```text
-============================================================
-RasoiOS Server Ready
-Local App:      http://localhost:3000
-Health Check:   http://localhost:3000/api/health
-Sign In:        http://localhost:3000/login
-Register:       http://localhost:3000/register
-Super Admin:    http://localhost:3000/admin
-Environment:    development
-Storage:        Supabase PostgreSQL connected (rasoios_app_state OK)
-Demo Accounts:  Enabled (owner@spicecourtyard.in / DemoPass@2026)
-============================================================
-```
-
-### Step 5: Test in Your Browser
-Open:
-- `http://localhost:3000` → Landing page
-- `http://localhost:3000/login` → Direct 1-click logins
-- `http://localhost:3000/api/health` → Shows `"databaseReachable": true`
-
-To run automated checks:
-```powershell
-npm test        # All 5 security & domain tests pass
-npm run lint    # TypeScript check (0 errors)
-npm run build   # Production build to dist/
-```
+Extra checks: `npm test`, `npm run lint`, `npm run build`.
 
 ---
 
-## 5. Deploy to Vercel (1-Click Deployment)
+## Part 3 - Deploy on Vercel
 
-Because the project is now a single unified repository, Vercel deploys it effortlessly:
+You said you already connected Vercel and Supabase using Vercel's built-in dialog. Good - that already created the Supabase variables for you.
 
-1. Push your project to GitHub:
+1. **Push the project to GitHub** (the `.env` file and `data/` folder are ignored automatically):
    ```bash
    git init
    git add .
-   git commit -m "RasoiOS unified single-project setup"
+   git commit -m "RasoiOS"
    git branch -M main
-   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
+   git remote add origin https://github.com/YOUR_USER/YOUR_REPO.git
    git push -u origin main
    ```
-2. In [vercel.com](https://vercel.com):
-   - Click **Add New → Project**.
-   - Import your GitHub repository.
-   - Framework Preset: **Vite** (leave build command and output directory as default).
-3. Under **Environment Variables**, add:
-   - `SUPABASE_URL`
-   - `SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `SESSION_SECRET`
-   - `SUPER_ADMIN_EMAIL`
-   - `SUPER_ADMIN_PASSCODE`
-   - `APP_URL` (set to `https://your-app.vercel.app` after deployment)
-   - `ALLOW_DEMO_SEED="true"` (or `false` for a blank slate)
-4. Click **Deploy**.
+2. Vercel -> **Add New -> Project** -> import the repository.
+   - Framework Preset: **Vite** (it is detected automatically; `vercel.json` already sets build command, output folder, API route and the Mumbai region).
+   - Do not change *Root Directory* (keep `./`).
+3. **Check the Supabase variables** (Project -> *Settings -> Environment Variables*). You need **one** URL and **one** secret key. Any of these names work:
+   - URL: `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`)
+   - Secret key: `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`)
 
-After 1–2 minutes, open your live URL:
-`https://your-app.vercel.app/api/health`
+   Make sure they are enabled for **Production** (tick Preview too if you want preview deployments to work).
+   If they are missing, add them by hand with the values from Supabase *Project Settings -> API*.
+4. **Add these two variables yourself** (the integration does not know them):
 
-You will see:
-```json
-{
-  "ok": true,
-  "adapter": "supabase",
-  "supabaseConfigured": true,
-  "supabaseAdminConnected": true,
-  "databaseReachable": true,
-  "setupPending": false
-}
-```
-All routes (`/`, `/login`, `/register`, `/admin`, `/app/*`, and `/api/*`) are now live on your domain.
+   | Name | Value |
+   |---|---|
+   | `SUPER_ADMIN_EMAIL` | your admin email |
+   | `SUPER_ADMIN_PASSCODE` | a long strong passcode |
+
+   Optional: `ALLOW_DEMO_SEED` = `true` only if you want demo restaurants; otherwise leave it out (default is off).
+5. Click **Deploy** (or, if you changed variables later: *Deployments -> ... -> Redeploy*. Variable changes only apply to **new** deployments).
+6. Open `https://YOUR-APP.vercel.app/api/health`. Expected:
+   ```json
+   { "ok": true, "storage": "supabase", "supabaseConfigured": true,
+     "databaseReachable": true, "setupPending": false, "syncError": null,
+     "superAdminConfigured": true }
+   ```
+7. Open `https://YOUR-APP.vercel.app/admin` and sign in with your super admin email/passcode.
+8. Register a test restaurant at `/register`, create a backup under *Backups*, and confirm a file appears in Supabase -> Storage -> `rasoios-backups`.
+
+### Reading /api/health
+
+| Field | Meaning | If it is wrong |
+|---|---|---|
+| `storage` | `supabase` = cloud, `local-file` = your PC file | On Vercel it must be `supabase`. If not, the URL/secret key variables are missing -> step 3 |
+| `databaseReachable` | Server can reach Supabase | Wrong URL/key, or the Supabase project is paused (free projects pause after about a week of no use; click *Restore* in Supabase) |
+| `setupPending` | `true` = SQL script not run | Run Part 1 |
+| `superAdminConfigured` | `/admin` login is ready | Add the two admin variables (step 4) and redeploy |
+| `syncError` | Last storage error text | Read it - it names the problem |
+
+---
+
+## Common problems
+
+| Problem | Fix |
+|---|---|
+| `/api/health` shows `"storage": "local-file"` on Vercel | Supabase URL / secret key not visible to the deployment. Add them, enable Production, Redeploy. Data stored in `local-file` mode on Vercel is **lost** between requests - never use it in production. |
+| `setupPending: true` | Run `database/supabase_setup.sql` (Part 1). |
+| "Could not save to the database" / 503 | Supabase paused, wrong key, or setup missing - see `syncError` in `/api/health`. |
+| `/admin` says "Super Admin is not configured" | Add `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSCODE` on Vercel, Redeploy. |
+| Kitchen screen (KDS) updates every few seconds, not instantly | Normal on Vercel: serverless cannot keep live connections, so the screen polls. Locally it is instant. |
+| A save shows "changed by someone else, retry" | Two people saved in the same instant. The app retries by itself; if you ever see it, just press the button again. |
+| Preview deployments change real data | All deployments with the same Supabase variables use the **same** database. Use a separate Supabase project for Preview if you need isolation. |

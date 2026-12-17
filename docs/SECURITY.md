@@ -1,31 +1,24 @@
-# Security & Multi-Tenant Isolation — RasoiOS
+# Security Model - RasoiOS
 
-## 1. Fundamental Tenant Isolation Contract
-- **No Client-Supplied `restaurant_id` Trust**: Authenticated routes derive `restaurant_id` exclusively from the verified session + `restaurant_memberships` lookup on the backend.
-- **Public Customer Routes**: Derive `restaurant_id` and `table_id` solely by looking up the cryptographic `table_qr_tokens.token` where `is_active = true` and `restaurant.status = 'ACTIVE'`. Sequential table numbers are never accepted as authorization.
-- **Role-Based Access Control (RBAC)**: Every endpoint enforces server-side permission checks (`OWNER`, `RESTAURANT_ADMIN`, `MANAGER`, `CASHIER`, `WAITER`, `CHEF`).
+## Data access
+- The browser never connects to Supabase. Only the API server does, using the **service-role / secret key** (server environment variable only).
+- `rasoios_app_state` has Row Level Security **enabled with no policies**, and `rasoios_save_state` is executable only by `service_role`; the public anon/publishable key can neither read nor write. The `rasoios-backups` bucket is private.
+- Tenant isolation is enforced in the API layer (see ARCHITECTURE.md), not by database RLS.
 
-## 2. PostgreSQL Row Level Security (RLS) Strategy for NestJS
-1. **Non-Privileged Runtime Role**: NestJS connects as `rasoi_app_user` (never `postgres` or `BYPASSRLS` service role for tenant operations).
-2. **Transaction-Scoped Context**: For every tenant request, NestJS opens a Prisma `$transaction` and executes:
-   ```sql
-   SELECT set_config('app.current_restaurant_id', $1, true);
-   SELECT set_config('app.current_user_id', $2, true);
-   SELECT set_config('app.is_super_admin', 'false', true);
-   ```
-   Using `is_local = true` (`SET LOCAL`) guarantees the setting is automatically cleared when the transaction commits or rolls back, making connection pooling (PgBouncer/Supavisor) completely safe.
-3. **Strict Policies**: Every tenant table enables `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` with policies verifying `restaurant_id = NULLIF(current_setting('app.current_restaurant_id', true), '')::uuid`.
+## Authentication & sessions
+- Passwords: salted `crypto.scrypt`, constant-time comparison.
+- Session tokens: random, stored only as SHA-256 hashes; delivered as HttpOnly cookie or Bearer token.
+- Cookie-authenticated writes require the `X-Requested-With: RasoiOS-Client` header or a matching `Origin` (CSRF protection).
 
-## 3. Financial & Payment Security
-- Prices, tax rates, discounts, and totals are always queried from authorized database records on the backend.
-- Customer UPI screens display the restaurant's own uploaded UPI QR image; clicking "I have paid" never marks a bill paid. Staff verification is mandatory.
-- SaaS subscription revenue is stored in `saas_payment_records`, strictly isolated from restaurant customer `payments`.
+## Super Admin
+- Sign-in uses `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSCODE` from the server environment.
+- On a deployed server (production / Vercel) these variables are **required**. The "first visit claims admin" shortcut works on a local development machine only.
+- Every admin action is written to the audit log. Admins do not browse a restaurant's orders or customers.
 
-## 4. Super Admin Governance
-- Super Admin has no unrestricted view of individual restaurants' orders, customer lists, or bills.
-- Every administrative action (trial extension, suspension, manual activation, deletion, notification) writes an immutable row to `audit_logs`.
+## Money
+- Prices, GST, discounts and totals are always computed on the server with `decimal.js`.
+- A customer pressing "I have paid" never marks a bill paid; staff must verify UPI payments.
 
-## 5. Upload, Backup & Session Protections
-- Passwords hashed with salted `crypto.scrypt` (`timingSafeEqual` verification).
-- Session tokens hashed with SHA-256 at rest; authenticated mutations enforce `Authorization: Bearer` or `Origin`/custom-header CSRF validation.
-- Backup archives exclude `password_hash`, `verification_token`, and session credentials; restore strictly rejects archives belonging to another `restaurant_id` without explicit owner-authorized migration rules and never executes user-supplied SQL.
+## Backups
+- Backup ZIPs exclude password hashes, tokens and sessions; each file is checksummed (SHA-256).
+- Restore rejects archives from another restaurant and automatically takes a pre-restore snapshot first.

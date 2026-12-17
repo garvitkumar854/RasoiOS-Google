@@ -6,7 +6,7 @@ import { generateId } from './crypto.js';
 import { AuthContext, DomainError, domainService } from './domainService.js';
 import { realtimeBus } from './realtime.js';
 import { store } from './store.js';
-import { checkSupabaseHealth, getSupabaseConfig } from './supabase.js';
+import { checkSupabaseHealth, getSupabaseConfig, isServerless } from './supabase.js';
 
 const SESSION_COOKIE_NAME = 'rasoios_session';
 
@@ -102,34 +102,49 @@ function wrap(handler: (req: Request, res: Response) => Promise<void> | void) {
 export function createApiRouter(): express.Router {
   const router = express.Router();
 
-  // Ensure Supabase/remote state is loaded before handling requests,
-  // and flush all mutations before responding on serverless runtimes (Vercel).
-  router.use(async (req, res, next) => {
-    try {
-      await store.ensureLoaded();
-      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) {
-        const origSend = res.send.bind(res);
-        let flushed = false;
+  // Request pipeline (every /api request):
+  //   1. wait for our turn      - one request at a time per server instance, so an in-flight
+  //                               change can never be overwritten by a state reload
+  //   2. ensureLoaded()         - state is refreshed from storage if another instance saved
+  //   3. handler runs           - domain code changes state and calls save()
+  //   4. flush() before sending - ONE compare-and-swap write; the client only gets a
+  //                               success response after the data is really stored
+  let turn: Promise<void> = Promise.resolve();
+  router.use((req, res, next) => {
+    const previous = turn;
+    let release!: () => void;
+    turn = new Promise<void>((resolve) => (release = resolve));
+    let released = false;
+    const done = () => {
+      if (released) return;
+      released = true;
+      clearTimeout(safety);
+      release();
+    };
+    const safety = setTimeout(done, 25_000); // never block the instance forever
+    safety.unref?.();
+    res.locals.releaseTurn = done;
+    res.on('close', done);
+
+    previous
+      .then(async () => {
+        await store.ensureLoaded();
+        const originalSend = res.send.bind(res);
         res.send = ((body?: unknown) => {
-          if (flushed) {
-            return origSend(body);
+          if (!store.isDirty()) {
+            // A failed mutation may have changed memory without saving: drop it.
+            if (res.statusCode >= 400 && req.method !== 'GET') store.invalidate();
+            return originalSend(body);
           }
-          flushed = true;
           store
             .flush()
-            .then(() => {
-              if (!res.headersSent) {
-                origSend(body);
-              }
-            })
+            .then(() => originalSend(body))
             .catch((err) => next(err));
           return res;
         }) as typeof res.send;
-      }
-      next();
-    } catch (err) {
-      next(err);
-    }
+        next();
+      })
+      .catch(next);
   });
 
   // ==================== PUBLIC ROUTES ====================
@@ -139,55 +154,15 @@ export function createApiRouter(): express.Router {
       const sbConfig = getSupabaseConfig();
       const sbHealth = await checkSupabaseHealth();
       const state = store.getState();
-      const demoAccountsEnabled = state.users.some((u) => u.normalizedEmail === 'owner@spicecourtyard.in');
-      const webServiceUrl = process.env.WEB_SERVICE_URL || null;
-
       res.json({
         ok: true,
-        adapter: sbConfig.mode,
+        storage: store.getBackendName(),
         supabaseConfigured: sbConfig.isConfigured,
-        supabaseAdminConnected: sbConfig.hasAdminAccess,
-        databaseReachable: sbConfig.hasAdminAccess ? sbHealth.reachable : null,
+        databaseReachable: sbConfig.isConfigured ? sbHealth.reachable : null,
         setupPending: sbHealth.setupPending,
         syncError: sbHealth.error || store.getLastSyncError(),
-        demoAccountsEnabled,
-        services: {
-          app: { role: 'primary', status: 'online' },
-          web: {
-            bound: Boolean(webServiceUrl),
-            urlConfigured: Boolean(webServiceUrl),
-          },
-        },
-      });
-    })
-  );
-
-  router.get(
-    '/services/status',
-    wrap(async (_req, res) => {
-      const webServiceUrl = process.env.WEB_SERVICE_URL || null;
-      let webReachable = false;
-      let error: string | null = null;
-      if (webServiceUrl) {
-        try {
-          const resp = await fetch(new URL('/', webServiceUrl), { method: 'HEAD' });
-          webReachable = resp.ok;
-        } catch (err) {
-          webReachable = false;
-          error = err instanceof Error ? err.message : 'Unreachable';
-        }
-      }
-      res.json({
-        service: 'app',
-        status: 'online',
-        bindings: {
-          web: {
-            env: 'WEB_SERVICE_URL',
-            configured: Boolean(webServiceUrl),
-            reachable: webReachable,
-            error,
-          },
-        },
+        demoAccountsEnabled: state.users.some((u) => u.normalizedEmail === 'owner@spicecourtyard.in'),
+        superAdminConfigured: Boolean(process.env.SUPER_ADMIN_EMAIL && process.env.SUPER_ADMIN_PASSCODE),
       });
     })
   );
@@ -485,10 +460,10 @@ export function createApiRouter(): express.Router {
       res.setHeader('Connection', 'keep-alive');
       res.flushHeaders?.();
 
-      const isServerless = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
-      res.write(`data: ${JSON.stringify({ type: isServerless ? 'POLL_FALLBACK' : 'CONNECTED', restaurantId })}\n\n`);
+      res.write(`data: ${JSON.stringify({ type: isServerless() ? 'POLL_FALLBACK' : 'CONNECTED', restaurantId })}\n\n`);
+      res.locals.releaseTurn?.(); // a long-lived stream must not block other requests
 
-      if (isServerless) {
+      if (isServerless()) {
         res.end();
         return;
       }
@@ -615,8 +590,8 @@ export function createApiRouter(): express.Router {
 
   router.get(
     '/tenant/backups/:id/download',
-    withAuth((req, res, ctx) => {
-      const { filename, buffer } = domainService.downloadBackup(ctx, String(req.params.id));
+    withAuth(async (req, res, ctx) => {
+      const { filename, buffer } = await domainService.downloadBackup(ctx, String(req.params.id));
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       res.send(buffer);
@@ -798,9 +773,18 @@ export function createApiRouter(): express.Router {
       });
       return;
     }
-    const status = (err as { statusCode?: number })?.statusCode || 500;
+    const known = err as { statusCode?: number; code?: string };
+    const status = known?.statusCode || 500;
     if (status >= 500 && err instanceof Error) {
       console.error(`[RasoiOS API] ${req.method} ${req.path} -> ${status}: ${err.message}`);
+    }
+    if (known?.code === 'CONCURRENT_UPDATE' && err instanceof Error) {
+      res.status(409).json({ error: err.message, code: 'CONCURRENT_UPDATE' });
+      return;
+    }
+    if (known?.code === 'STORAGE_UNAVAILABLE') {
+      res.status(503).json({ error: 'Database is temporarily unavailable. Please try again.', code: 'STORAGE_UNAVAILABLE' });
+      return;
     }
     const msg = status < 500 && err instanceof Error ? err.message : 'An unexpected server error occurred.';
     res.status(status).json({ error: msg, code: 'SERVER_ERROR' });

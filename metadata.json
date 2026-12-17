@@ -1,6 +1,0 @@
-{
-  "name": "RasoiOS",
-  "description": "Multi-tenant Restaurant Management SaaS for Indian restaurants with QR table ordering, Waiter POS, KDS, GST billing, self-service backups, and Super Admin governance.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

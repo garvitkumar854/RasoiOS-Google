@@ -14,7 +14,7 @@ RasoiOS is a multi-tenant Restaurant Management SaaS platform built initially fo
 
 ## 3. Functional Requirements Summary
 - **Self-Service Onboarding & Anti-Abuse**: Email normalization, unique email enforcement, email verification flow, password reset, trial eligibility ledger surviving account deletion, automatic provisioning of restaurant, default primary branch, default settings, and trial subscription.
-- **Multi-Tenancy & Isolation**: Every tenant entity bound to `restaurant_id`; backend derives tenant context exclusively from verified session + membership; PostgreSQL RLS enforced via `SET LOCAL app.current_restaurant_id`.
+- **Multi-Tenancy & Isolation**: Every tenant entity bound to `restaurant_id`; backend derives tenant context exclusively from verified session + membership; enforced in the API layer (membership + role checks on every query).
 - **Menu & Floor Operations**: Categories, bilingual (English/Hindi) dishes, veg/non-veg indicators, spice levels, variants, add-ons, availability/out-of-stock toggles, dining areas, tables, revocable opaque QR tokens.
 - **Orders, POS & KDS**: Idempotent order creation, server-side status state machine, real-time SSE/Realtime broadcast to KDS and guest trackers.
 - **Billing, GST & Payments**: Decimal-safe backend arithmetic (`decimal.js`), configurable CGST/SGST and service charges, time-bound offers/discounts, separate order status and payment status (`PENDING`, `PARTIALLY_PAID`, `PAID`, `FAILED`, `REFUNDED`), manual UPI verification (never auto-marked paid by customer).

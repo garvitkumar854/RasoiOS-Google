@@ -239,11 +239,12 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated: (me: MePayload
 
             <div className="pt-4 border-t border-[#E5E0D8] dark:border-[#2E2A26] space-y-2.5">
               <div className="flex items-center justify-between text-xs font-medium text-[#635D56] dark:text-[#A8A096]">
-                <span>1-Click Direct Sign In (Demo Workspaces)</span>
+                <span>{demoAccountsEnabled ? '1-Click Direct Sign In (Demo Workspaces)' : 'Platform owner?'}</span>
                 <Link href="/admin" className="text-[#C2410C] dark:text-[#EA580C] hover:underline font-semibold">
                   Super Admin →
                 </Link>
               </div>
+              {demoAccountsEnabled && (
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   variant="secondary"
@@ -282,6 +283,7 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated: (me: MePayload
                   Tenant A · Chef KDS
                 </Button>
               </div>
+              )}
             </div>
         </Panel>
       </div>

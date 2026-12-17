@@ -45,7 +45,7 @@ import {
   SubscriptionStatus,
   User,
 } from '../../../packages/shared/src/types.js';
-import { buildTenantBackupArchive, executeSafeTenantRestore, parseAndVerifyBackupArchive } from './backupService.js';
+import { backupBlobKey, buildTenantBackupArchive, executeSafeTenantRestore, parseAndVerifyBackupArchive } from './backupService.js';
 import { generateId, generateOpaqueToken, hashPassword, sha256Hex, verifyPassword } from './crypto.js';
 import { realtimeBus } from './realtime.js';
 import { DataStoreManager, store as defaultStore } from './store.js';
@@ -1712,7 +1712,7 @@ export class DomainService {
   async createBackup(ctx: AuthContext) {
     const { restaurantId } = this.requireTenant(ctx, 'backups:manage');
     this.assertEntitlement(restaurantId, 'self_backups');
-    const { job } = await buildTenantBackupArchive(this.state, restaurantId, ctx.user.id, 'MANUAL');
+    const { job } = await buildTenantBackupArchive(this.state, this.storeManager.blobs, restaurantId, ctx.user.id, 'MANUAL');
     this.recordAudit({
       restaurantId,
       actorUserId: ctx.user.id,
@@ -1726,17 +1726,17 @@ export class DomainService {
     return job;
   }
 
-  downloadBackup(ctx: AuthContext, backupId: string): { filename: string; buffer: Buffer } {
+  async downloadBackup(ctx: AuthContext, backupId: string): Promise<{ filename: string; buffer: Buffer }> {
     const { restaurantId, restaurant } = this.requireTenant(ctx, 'backups:manage');
     const job = this.state.backupJobs.find((b) => b.id === backupId && b.restaurantId === restaurantId);
     if (!job) {
       throw new DomainError('Backup not found or belongs to another restaurant.', 404, 'NOT_FOUND');
     }
-    const zipBase64 = this.state.backupBlobs[job.id];
-    if (!zipBase64) throw new DomainError('Backup archive data missing.', 404);
+    const buffer = await this.storeManager.blobs.get(backupBlobKey(job));
+    if (!buffer) throw new DomainError('Backup archive data missing.', 404);
     return {
       filename: `rasoios-backup-${restaurant.slug}-${job.createdAt.slice(0, 10)}.zip`,
-      buffer: Buffer.from(zipBase64, 'base64'),
+      buffer,
     };
   }
 
@@ -1748,7 +1748,7 @@ export class DomainService {
 
   async executeRestore(ctx: AuthContext, zipBase64: string) {
     const { restaurantId } = this.requireTenant(ctx, 'backups:manage');
-    const res = await executeSafeTenantRestore(this.state, restaurantId, ctx.user.id, zipBase64);
+    const res = await executeSafeTenantRestore(this.state, this.storeManager.blobs, restaurantId, ctx.user.id, zipBase64);
     this.persist();
     return res;
   }
@@ -1808,9 +1808,10 @@ export class DomainService {
   getSuperAdminClaimStatus() {
     const envConfigured = Boolean(process.env.SUPER_ADMIN_EMAIL && process.env.SUPER_ADMIN_PASSCODE);
     const hasPlatformAdminUser = this.state.users.some((u) => u.isPlatformAdmin);
+    const isDeployed = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
     return {
       configured: envConfigured || Boolean(this.state.superAdminClaimedHash) || hasPlatformAdminUser,
-      mode: envConfigured ? 'env' : 'first-run-claim',
+      mode: envConfigured ? 'env' : isDeployed ? 'env-required' : 'first-run-claim',
     };
   }
 
@@ -1829,7 +1830,15 @@ export class DomainService {
         throw new DomainError('Invalid Super Admin credentials.', 401, 'INVALID_CREDENTIALS');
       }
     } else {
-      // First-run setup claim: store hashed passcode
+      // First-run claim is a local-development convenience only. On a deployed server anyone could
+      // otherwise open /admin first and take over the platform, so require the env variables there.
+      if (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV)) {
+        throw new DomainError(
+          'Super Admin is not configured. Set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSCODE in the server environment variables.',
+          403,
+          'SUPER_ADMIN_NOT_CONFIGURED'
+        );
+      }
       if (passcode.length < 8) {
         throw new DomainError('Initial Super Admin passcode must be at least 8 characters.', 400);
       }

@@ -1,68 +1,56 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
+/**
+ * Supabase is used for exactly two things in RasoiOS (server side only):
+ *   1. Postgres  -> one table `rasoios_app_state` (+ one function `rasoios_save_state`)
+ *   2. Storage   -> one private bucket `rasoios-backups` (restaurant backup ZIPs)
+ *
+ * The browser NEVER talks to Supabase. Only the Express API does, using the
+ * service-role / secret key. The anon / publishable key is not needed.
+ *
+ * Env var names are read in the order below so that BOTH a manual setup and the
+ * Vercel <-> Supabase integration work without renaming anything.
+ */
+
+export const BACKUP_BUCKET = 'rasoios-backups';
+
 export interface SupabaseAdapterConfig {
   isConfigured: boolean;
-  hasAdminAccess: boolean;
   url: string | null;
   mode: 'supabase' | 'local-dev-store' | 'ephemeral-tmp';
 }
 
-let cachedPublicClient: SupabaseClient | null = null;
-let cachedAdminClient: SupabaseClient | null = null;
+export function isServerless(): boolean {
+  return process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+}
 
-function getSupabaseServiceKey(): string | null {
-  return (
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    process.env.SUPABASE_SECRET_KEY?.trim() ||
-    null
-  );
+function firstEnv(...names: string[]): string | null {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return null;
 }
 
 function getSupabaseUrl(): string | null {
-  const raw = process.env.SUPABASE_URL?.trim();
+  const raw = firstEnv('SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL');
   return raw ? raw.replace(/\/+$/, '') : null;
+}
+
+function getSupabaseServiceKey(): string | null {
+  // SUPABASE_SERVICE_ROLE_KEY = legacy key, SUPABASE_SECRET_KEY = new-style key.
+  return firstEnv('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY');
 }
 
 export function getSupabaseConfig(): SupabaseAdapterConfig {
   const url = getSupabaseUrl();
-  const anonKey = process.env.SUPABASE_ANON_KEY?.trim() || null;
-  const serviceKey = getSupabaseServiceKey();
-  const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
-
-  if (url && serviceKey) {
-    return {
-      isConfigured: true,
-      hasAdminAccess: true,
-      url,
-      mode: 'supabase',
-    };
+  if (url && getSupabaseServiceKey()) {
+    return { isConfigured: true, url, mode: 'supabase' };
   }
-  if (url && anonKey) {
-    return {
-      isConfigured: true,
-      hasAdminAccess: false,
-      url,
-      mode: isVercel ? 'ephemeral-tmp' : 'local-dev-store',
-    };
-  }
-  return {
-    isConfigured: false,
-    hasAdminAccess: false,
-    url: null,
-    mode: isVercel ? 'ephemeral-tmp' : 'local-dev-store',
-  };
+  return { isConfigured: false, url, mode: isServerless() ? 'ephemeral-tmp' : 'local-dev-store' };
 }
 
-export function getSupabasePublicClient(): SupabaseClient | null {
-  if (cachedPublicClient) return cachedPublicClient;
-  const url = getSupabaseUrl();
-  const anonKey = process.env.SUPABASE_ANON_KEY?.trim();
-  if (!url || !anonKey) return null;
-  cachedPublicClient = createClient(url, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  return cachedPublicClient;
-}
+let cachedAdminClient: SupabaseClient | null = null;
 
 export function getSupabaseAdminClient(): SupabaseClient | null {
   if (cachedAdminClient) return cachedAdminClient;
@@ -75,45 +63,42 @@ export function getSupabaseAdminClient(): SupabaseClient | null {
   return cachedAdminClient;
 }
 
-export async function verifySupabaseJwt(token: string): Promise<{ email: string; sub: string } | null> {
-  const client = getSupabasePublicClient();
-  if (!client) return null;
-  const { data, error } = await client.auth.getUser(token);
-  if (error || !data.user || !data.user.email) return null;
-  return { email: data.user.email.toLowerCase(), sub: data.user.id };
-}
-
-export async function checkSupabaseHealth(): Promise<{
+export interface SupabaseHealth {
   reachable: boolean;
+  /** true when the SQL setup script has not been run (table/function/bucket missing) */
   setupPending: boolean;
   error: string | null;
-}> {
-  const admin = getSupabaseAdminClient();
-  if (!admin) {
-    return { reachable: false, setupPending: false, error: null };
-  }
-  try {
-    const { error } = await admin
-      .from('rasoios_app_state')
-      .select('id, version')
-      .eq('id', 'primary')
-      .maybeSingle();
+}
 
+function looksLikeMissingObject(error: { message?: string; code?: string }): boolean {
+  const msg = error.message || '';
+  return (
+    msg.includes('does not exist') ||
+    msg.includes('Could not find the table') ||
+    msg.includes('Could not find the function') ||
+    msg.includes('Bucket not found') ||
+    error.code === '42P01' ||
+    error.code === '42883' ||
+    error.code === 'PGRST202' ||
+    error.code === 'PGRST205'
+  );
+}
+
+export async function checkSupabaseHealth(): Promise<SupabaseHealth> {
+  const admin = getSupabaseAdminClient();
+  if (!admin) return { reachable: false, setupPending: false, error: null };
+  try {
+    const { error } = await admin.from('rasoios_app_state').select('id, version').eq('id', 'primary').maybeSingle();
     if (error) {
-      const msg = error.message || 'Supabase query failed';
-      const setupPending =
-        msg.includes('does not exist') ||
-        msg.includes('Could not find the table') ||
-        error.code === '42P01' ||
-        error.code === 'PGRST205';
-      return { reachable: !setupPending, setupPending, error: msg };
+      const setupPending = looksLikeMissingObject(error);
+      return { reachable: !setupPending, setupPending, error: error.message || 'Supabase query failed' };
+    }
+    const bucket = await admin.storage.getBucket(BACKUP_BUCKET);
+    if (bucket.error) {
+      return { reachable: true, setupPending: true, error: `Storage bucket "${BACKUP_BUCKET}" missing - run database/supabase_setup.sql` };
     }
     return { reachable: true, setupPending: false, error: null };
   } catch (err) {
-    return {
-      reachable: false,
-      setupPending: false,
-      error: err instanceof Error ? err.message : 'Supabase connection error',
-    };
+    return { reachable: false, setupPending: false, error: err instanceof Error ? err.message : 'Supabase connection error' };
   }
 }

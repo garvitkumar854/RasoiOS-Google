@@ -1,6 +1,0 @@
-{
-  "summary":  "Implementation plan for the multi-tenant Restaurant Management SaaS platform using Next.js, NestJS, Supabase PostgreSQL with Row Level Security, and a Crisp Warm Stone & Terracotta dual-theme design system.",
-  "updatedAt":  "2026-12-15T08:33:40.611578444Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

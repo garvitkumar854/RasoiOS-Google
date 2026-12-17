@@ -1,12 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { apiRequest } from './lib/api';
 import { RouterProvider, useRouter } from './lib/router';
 import { ThemeProvider } from './lib/theme';
 import { ForgotPasswordPage, LoginPage, MePayload, OnboardingPage, RegisterPage } from './pages/AuthPages';
-import { CustomerQrPage } from './pages/CustomerQrPage';
 import { PublicSite } from './pages/PublicSite';
-import { RestaurantShell } from './pages/RestaurantShell';
-import { SuperAdminPage } from './pages/SuperAdminPage';
+
+// Heavy screens are loaded only when visited (keeps the first page load small).
+const CustomerQrPage = lazy(() => import('./pages/CustomerQrPage').then((m) => ({ default: m.CustomerQrPage })));
+const RestaurantShell = lazy(() => import('./pages/RestaurantShell').then((m) => ({ default: m.RestaurantShell })));
+const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
+
+function PageLoading() {
+  return (
+    <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#121110] flex items-center justify-center text-sm text-[#635D56] dark:text-[#A8A096]">
+      Loading...
+    </div>
+  );
+}
 
 function AppRoutes() {
   const { pathname, navigate } = useRouter();
@@ -74,7 +84,9 @@ export default function App() {
   return (
     <ThemeProvider>
       <RouterProvider>
-        <AppRoutes />
+        <Suspense fallback={<PageLoading />}>
+          <AppRoutes />
+        </Suspense>
       </RouterProvider>
     </ThemeProvider>
   );
