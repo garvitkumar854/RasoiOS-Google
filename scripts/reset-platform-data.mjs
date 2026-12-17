@@ -6,7 +6,9 @@ const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 const adminEmail = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
 const adminPasscode = process.env.SUPER_ADMIN_PASSCODE;
-const confirmedProjectRef = process.argv.find((arg) => arg.startsWith('--confirm-reset='))?.split('=')[1];
+const resetConfirmation = process.argv
+  .find((arg) => arg.startsWith('--confirm-reset='))
+  ?.slice('--confirm-reset='.length);
 
 function fail(message) {
   console.error(message);
@@ -25,8 +27,22 @@ const hostProjectRef = parsedUrl.hostname.endsWith('.supabase.co')
 if (!hostProjectRef) {
   fail('Could not determine the Supabase project ref from SUPABASE_URL.');
 }
+let confirmedProjectRef = resetConfirmation;
+if (resetConfirmation?.startsWith('https://') || resetConfirmation?.startsWith('http://')) {
+  try {
+    const confirmationUrl = new URL(resetConfirmation);
+    if (confirmationUrl.pathname !== '/' || confirmationUrl.search || confirmationUrl.hash) {
+      fail('Pass the Supabase project URL only, without a path, query, or fragment.');
+    }
+    confirmedProjectRef = confirmationUrl.hostname.endsWith('.supabase.co')
+      ? confirmationUrl.hostname.slice(0, -'.supabase.co'.length)
+      : '';
+  } catch {
+    fail('The --confirm-reset URL is invalid.');
+  }
+}
 if (!confirmedProjectRef || confirmedProjectRef !== hostProjectRef) {
-  fail(`Reset not run. Confirm the exact target with --confirm-reset=${hostProjectRef}.`);
+  fail(`Reset not run. Pass either --confirm-reset=${hostProjectRef} or --confirm-reset=${supabaseUrl}.`);
 }
 if (Boolean(adminEmail) !== Boolean(adminPasscode)) {
   fail('Set both SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSCODE, or unset both to preserve the existing platform admin.');

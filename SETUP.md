@@ -80,22 +80,27 @@ again. It does not modify Supabase Auth users because this app currently uses
 its own user records, not Supabase Auth.
 
 1. Stop app traffic or put the deployment in maintenance mode.
-2. Load the target project's variables into `.env` (this file is git-ignored;
-   do not commit it). Set `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSCODE` to the admin
-   credentials to preserve/recreate. If those are not set, the script requires
-   exactly one existing `isPlatformAdmin` user and preserves that account.
-3. Read the Supabase project ref from its dashboard URL. Run:
+2. In the project folder, create `.env` from `.env.example`. Put the Supabase URL
+   and server secret for the **same project** you intend to reset in it. Also set
+   `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSCODE` to the admin credentials you
+   want to keep. `.env` is git-ignored; never commit or share it.
+3. Run this command in PowerShell, replacing the URL with that project's URL:
    ```bash
-   npm run data:reset -- --confirm-reset=YOUR_SUPABASE_PROJECT_REF
+   npm run data:reset -- --confirm-reset=https://YOUR_PROJECT_REF.supabase.co
    ```
-4. Verify the printed project ref, then verify `/api/health` and sign in at
-   `/admin`.
+   For the project URL shown in your message, the command is:
+   ```bash
+   npm run data:reset -- --confirm-reset=https://lhyjhpepopmzgggqvpmw.supabase.co
+   ```
+4. Confirm the printed project ref is `lhyjhpepopmzgggqvpmw`. After it completes,
+   sign in again at `/admin` and check `/api/health`.
 
 The script uses compare-and-swap against the current database version and will
 stop if state changed while it was running. It empties `rasoios-backups` after
-the app state reset. Keep the Vercel environment variables intact. This resets
-the current JSON-state database; it is not the future normalized-schema
-migration.
+the app state reset. Keep the Vercel environment variables intact. This clears
+data from the app's current database format. The app still uses the
+`rasoios_app_state` JSON row; this command does not convert it to relational
+tables or switch authentication to Supabase Auth.
 
 ---
 
