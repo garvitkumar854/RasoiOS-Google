@@ -70,6 +70,33 @@ You can run the script again any time; it will not delete data.
 
 Extra checks: `npm test`, `npm run lint`, `npm run build`.
 
+### Reset app data but keep the platform Super Admin
+
+Run this only when you intentionally want to remove every restaurant, tenant
+user, order, payment, support record, audit entry, and restaurant backup from
+the connected Supabase project. It preserves the platform admin, subscription
+plans, and platform settings; it clears sessions, so the admin must sign in
+again. It does not modify Supabase Auth users because this app currently uses
+its own user records, not Supabase Auth.
+
+1. Stop app traffic or put the deployment in maintenance mode.
+2. Load the target project's variables into `.env` (this file is git-ignored;
+   do not commit it). Set `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSCODE` to the admin
+   credentials to preserve/recreate. If those are not set, the script requires
+   exactly one existing `isPlatformAdmin` user and preserves that account.
+3. Read the Supabase project ref from its dashboard URL. Run:
+   ```bash
+   npm run data:reset -- --confirm-reset=YOUR_SUPABASE_PROJECT_REF
+   ```
+4. Verify the printed project ref, then verify `/api/health` and sign in at
+   `/admin`.
+
+The script uses compare-and-swap against the current database version and will
+stop if state changed while it was running. It empties `rasoios-backups` after
+the app state reset. Keep the Vercel environment variables intact. This resets
+the current JSON-state database; it is not the future normalized-schema
+migration.
+
 ---
 
 ## Part 3 - Deploy on Vercel

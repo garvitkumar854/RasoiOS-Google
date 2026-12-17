@@ -8,6 +8,7 @@
     "start": "node scripts/run-prod.mjs",
     "build": "vite build",
     "preview": "vite preview",
+    "data:reset": "node scripts/reset-platform-data.mjs",
     "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
     "lint": "tsc --noEmit",
     "test": "tsx --test tests/security-and-domain.test.ts"
