@@ -129,6 +129,18 @@ export function createApiRouter(): express.Router {
     previous
       .then(async () => {
         await store.ensureLoaded();
+        if (
+          isServerless() &&
+          !getSupabaseConfig().isConfigured &&
+          !['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())
+        ) {
+          next(new DomainError(
+            'Persistent storage is not configured. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY) in Vercel, then redeploy.',
+            503,
+            'PERSISTENT_STORAGE_REQUIRED'
+          ));
+          return;
+        }
         const originalSend = res.send.bind(res);
         res.send = ((body?: unknown) => {
           if (!store.isDirty()) {

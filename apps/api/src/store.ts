@@ -43,7 +43,7 @@ import {
   SupabaseBlobStore,
   SupabaseStateBackend,
 } from './persistence.js';
-import { getSupabaseConfig } from './supabase.js';
+import { getSupabaseConfig, isServerless } from './supabase.js';
 
 export interface SessionRecord {
   tokenHash: string;
@@ -894,7 +894,7 @@ export class DataStoreManager {
   }
 
   getBackendName(): string {
-    return this.backend ? this.backend.name : 'none';
+    return this.backend ? this.backend.name : isServerless() ? 'ephemeral-tmp' : 'none';
   }
 
   getState(): StoreState {
@@ -914,8 +914,15 @@ const IS_TEST_RUNTIME =
 
 function createDefaultStore(): DataStoreManager {
   if (IS_TEST_RUNTIME) return createIsolatedTestStore();
-  if (getSupabaseConfig().mode === 'supabase') {
+  const config = getSupabaseConfig();
+  if (config.mode === 'supabase') {
     return new DataStoreManager({ backend: new SupabaseStateBackend<StoreState>(), blobs: new SupabaseBlobStore() });
+  }
+  // Vercel's /tmp directory is instance-local and is not durable between requests.
+  // Keep health/read-only endpoints available, but the API router blocks mutations
+  // until persistent storage is configured.
+  if (config.mode === 'ephemeral-tmp') {
+    return new DataStoreManager({ backend: null, blobs: new MemoryBlobStore() });
   }
   return new DataStoreManager({ backend: new FileStateBackend<StoreState>(), blobs: new FileBlobStore() });
 }
