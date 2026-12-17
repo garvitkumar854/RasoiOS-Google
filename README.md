@@ -1,35 +1,41 @@
-# RasoiOS - Multi-Tenant Restaurant Management SaaS
+# RasoiOS
 
-Dine-in QR ordering, Waiter POS, Kitchen Display (KDS), GST billing, UPI/Cash/Card settlement, per-restaurant backup & restore, and a Super Admin console. Built for Indian restaurants.
+Restaurant software for India: table QR ordering, waiter orders, a live kitchen board, GST billing, UPI, cash and card payments, reports, and an admin area to run it as a subscription business.
 
-**Stack:** React 19 + Vite + Tailwind (frontend) · Express API (`apps/api`) · Supabase (database + backup storage) · deployed on Vercel.
+**Built with** React, Vite and Tailwind on Vercel, and Supabase for the database, sign-in, images and live updates.
 
-## Quick start
+## Where to look
 
-```bash
-npm install
-cp .env.example .env     # Windows: Copy-Item .env.example .env
-npm run dev              # http://localhost:3000
-```
-
-Without Supabase keys it runs on a local file, so you can try everything immediately.
-**For Supabase + Vercel, follow [SETUP.md](SETUP.md)** - it has every step.
-
-## Project layout
-
-| Path | What it is |
+| I want to | Read |
 |---|---|
-| `src/` | React app (public site, login, restaurant workspace, customer QR page, super admin) |
-| `apps/api/src/router.ts` | All HTTP routes (`/api/...`) |
-| `apps/api/src/domainService.ts` | Business logic (auth, menu, orders, billing, subscriptions, admin) |
-| `apps/api/src/store.ts` + `persistence.ts` + `supabase.ts` | Where data is saved (Supabase / local file) |
-| `apps/api/src/backupService.ts` | Backup ZIP build + safe restore |
-| `packages/shared/` | Types, validation schemas, GST/money maths, role permissions |
-| `api/index.ts` | Vercel serverless entry (wraps the same Express router) |
-| `server.ts` | Local / self-hosted server (API + frontend) |
-| `database/supabase_setup.sql` | The one SQL script to run in Supabase |
-| `docs/` | Architecture, security, backup format, requirements |
+| Set it up, move version 1 data, deploy | [docs/SETUP.md](docs/SETUP.md) |
+| Run it day to day: approvals, payments, backups, limits, problems | [docs/OPERATIONS.md](docs/OPERATIONS.md) |
+| Change the code or the database | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Change colours, fonts or screens | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
 
 ## Commands
 
-`npm run dev` · `npm test` · `npm run lint` (type-check) · `npm run build` · `npm start` (production mode locally)
+Needs Node.js 22.22 or newer.
+
+| Command | What it does |
+|---|---|
+| `npm install` | Installs everything. Run it once, and after updates |
+| `npm run dev` | Runs the app at http://localhost:3000 |
+| `npm test` | Tests the database rules, billing, migration and backups. Needs no Supabase account |
+| `npm run lint` | Checks the code for type errors |
+| `npm run build` | Makes the production files in `dist/`. Vercel does this for you |
+| `npm run admin:create -- you@example.com` | Creates the platform admin |
+| `npm run migrate:v1 -- --dry-run` | Shows what moving version 1 data would do |
+
+## Folders
+
+```
+api/         the single Vercel function (a few lines)
+server/      work that needs the secret key: sign-up, staff accounts, backups, daily job
+shared/      types, roles, money maths and form rules used by both sides
+src/         the app: components/, features/ (one folder per area) and lib/
+supabase/    the database, as numbered SQL files
+scripts/     create-admin, and the one-time move from version 1
+tests/       run on a real Postgres inside Node
+docs/        the four guides above
+```

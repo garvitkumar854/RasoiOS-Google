@@ -1,0 +1,1000 @@
+{
+ "users": [
+  {
+   "id": "user-owner-a",
+   "normalizedEmail": "owner@spicecourtyard.in",
+   "name": "Aarav Mehta",
+   "mobile": "+91 98201 11223",
+   "passwordHash": "scrypt$9731966a08117af1104796e04a3ab39b$ffab0f35ff06032bf8f745e19b57b9ef9f91f9e0e4bae1678b5aaa7e84c95b42ea1d5b8e9a025d3c321c030a21e417651fab578c9d4692b65924f72803b5a087",
+   "emailVerifiedAt": "2026-12-17T11:45:30.439Z",
+   "verificationToken": null,
+   "resetToken": null,
+   "resetTokenExpiresAt": null,
+   "isPlatformAdmin": false,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "user-waiter-a",
+   "normalizedEmail": "waiter@spicecourtyard.in",
+   "name": "Rohan Nair",
+   "mobile": "+91 98201 44556",
+   "passwordHash": "scrypt$9731966a08117af1104796e04a3ab39b$ffab0f35ff06032bf8f745e19b57b9ef9f91f9e0e4bae1678b5aaa7e84c95b42ea1d5b8e9a025d3c321c030a21e417651fab578c9d4692b65924f72803b5a087",
+   "emailVerifiedAt": "2026-12-17T11:45:30.439Z",
+   "verificationToken": null,
+   "resetToken": null,
+   "resetTokenExpiresAt": null,
+   "isPlatformAdmin": false,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "user-chef-a",
+   "normalizedEmail": "chef@spicecourtyard.in",
+   "name": "Vikram Singh",
+   "mobile": "+91 98201 77889",
+   "passwordHash": "scrypt$9731966a08117af1104796e04a3ab39b$ffab0f35ff06032bf8f745e19b57b9ef9f91f9e0e4bae1678b5aaa7e84c95b42ea1d5b8e9a025d3c321c030a21e417651fab578c9d4692b65924f72803b5a087",
+   "emailVerifiedAt": "2026-12-17T11:45:30.439Z",
+   "verificationToken": null,
+   "resetToken": null,
+   "resetTokenExpiresAt": null,
+   "isPlatformAdmin": false,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "user-owner-b",
+   "normalizedEmail": "owner@dakshincoastal.in",
+   "name": "Kavya Iyer",
+   "mobile": "+91 98401 33221",
+   "passwordHash": "scrypt$9731966a08117af1104796e04a3ab39b$ffab0f35ff06032bf8f745e19b57b9ef9f91f9e0e4bae1678b5aaa7e84c95b42ea1d5b8e9a025d3c321c030a21e417651fab578c9d4692b65924f72803b5a087",
+   "emailVerifiedAt": "2026-12-17T11:45:30.439Z",
+   "verificationToken": null,
+   "resetToken": null,
+   "resetTokenExpiresAt": null,
+   "isPlatformAdmin": false,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  }
+ ],
+ "sessions": [],
+ "trialEligibility": [
+  {
+   "normalizedEmailHash": "a9d080ab49a348663427a0f65cf961f88fa0fdf044629224798530eb40a7886c",
+   "trialUsedAt": "2026-12-17T11:45:30.439Z",
+   "firstRestaurantId": "rest-spice-courtyard",
+   "retentionUntil": "2027-12-17T11:45:30.467Z"
+  },
+  {
+   "normalizedEmailHash": "3139dffd86f8c2fb19a6f7fffde4656f697f2ed8d36d47dc431feea56cc3e181",
+   "trialUsedAt": "2026-12-17T11:45:30.439Z",
+   "firstRestaurantId": "rest-dakshin-coastal",
+   "retentionUntil": "2027-12-17T11:45:30.467Z"
+  }
+ ],
+ "restaurants": [
+  {
+   "id": "rest-spice-courtyard",
+   "slug": "spice-courtyard",
+   "name": "Spice Courtyard",
+   "description": "Modern North Indian dining room & tandoor kitchen in Bandra West.",
+   "businessEmail": "hello@spicecourtyard.in",
+   "contactNumber": "+91 22 2640 8811",
+   "address": "14 Chapel Road, Bandra West",
+   "city": "Mumbai",
+   "state": "Maharashtra",
+   "postalCode": "400050",
+   "country": "India",
+   "gstin": "27AABCS1429B1Z5",
+   "logoDataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+   "currency": "INR",
+   "timezone": "Asia/Kolkata",
+   "status": "ACTIVE",
+   "lastActiveAt": "2026-12-17T11:45:30.501Z",
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "rest-dakshin-coastal",
+   "slug": "dakshin-coastal",
+   "name": "Dakshin Coastal",
+   "description": "Heritage South Indian coastal kitchen & filter coffee bar.",
+   "businessEmail": "care@dakshincoastal.in",
+   "contactNumber": "+91 80 4123 9900",
+   "address": "82 Indiranagar 100ft Road",
+   "city": "Bengaluru",
+   "state": "Karnataka",
+   "postalCode": "560038",
+   "country": "India",
+   "gstin": "29AABCD8821K1Z9",
+   "logoDataUrl": "",
+   "currency": "INR",
+   "timezone": "Asia/Kolkata",
+   "status": "ACTIVE",
+   "lastActiveAt": "2026-12-17T11:45:30.439Z",
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  }
+ ],
+ "branches": [
+  {
+   "id": "branch-a-main",
+   "restaurantId": "rest-spice-courtyard",
+   "name": "Bandra West Flagship",
+   "isPrimary": true,
+   "address": "14 Chapel Road, Bandra West, Mumbai",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "branch-b-main",
+   "restaurantId": "rest-dakshin-coastal",
+   "name": "Indiranagar Main",
+   "isPrimary": true,
+   "address": "82 Indiranagar 100ft Road, Bengaluru",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  }
+ ],
+ "memberships": [
+  {
+   "id": "mem-a1",
+   "restaurantId": "rest-spice-courtyard",
+   "userId": "user-owner-a",
+   "role": "OWNER",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "mem-a2",
+   "restaurantId": "rest-spice-courtyard",
+   "userId": "user-waiter-a",
+   "role": "WAITER",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "mem-a3",
+   "restaurantId": "rest-spice-courtyard",
+   "userId": "user-chef-a",
+   "role": "CHEF",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "mem-b1",
+   "restaurantId": "rest-dakshin-coastal",
+   "userId": "user-owner-b",
+   "role": "OWNER",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  }
+ ],
+ "settings": [
+  {
+   "id": "set-a",
+   "restaurantId": "rest-spice-courtyard",
+   "gstEnabled": true,
+   "cgstPercent": "2.50",
+   "sgstPercent": "2.50",
+   "serviceChargePercent": "5.00",
+   "upiId": "spicecourtyard@okaxis",
+   "upiQrDataUrl": "",
+   "receiptHeader": "Spice Courtyard Hospitality Pvt Ltd",
+   "receiptFooter": "Thank you for dining with us! All prices in INR.",
+   "brandAccentHex": "#C2410C",
+   "requireGuestPhone": false,
+   "customerMenuNotice": "Jain preparation available on request in item notes."
+  },
+  {
+   "id": "set-b",
+   "restaurantId": "rest-dakshin-coastal",
+   "gstEnabled": true,
+   "cgstPercent": "2.50",
+   "sgstPercent": "2.50",
+   "serviceChargePercent": "0.00",
+   "upiId": "dakshincoastal@icici",
+   "upiQrDataUrl": "",
+   "receiptHeader": "Dakshin Coastal Kitchen",
+   "receiptFooter": "Visit again for fresh coastal specials.",
+   "brandAccentHex": "#B45309",
+   "requireGuestPhone": true,
+   "customerMenuNotice": "Filter coffee brewed fresh per order."
+  }
+ ],
+ "plans": [
+  {
+   "id": "plan-free-00",
+   "code": "FREE_BASIC",
+   "name": "Community Free",
+   "tagline": "For micro cafes evaluating digital menus",
+   "monthlyInr": "0.00",
+   "yearlyInr": "0.00",
+   "trialDays": 0,
+   "isFree": true,
+   "isActive": true,
+   "entitlements": [
+    {
+     "id": "ent-f1",
+     "planId": "plan-free-00",
+     "featureKey": "max_tables",
+     "label": "Up to 6 Tables",
+     "limitValue": 6,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-f2",
+     "planId": "plan-free-00",
+     "featureKey": "max_staff",
+     "label": "Up to 3 Staff Accounts",
+     "limitValue": 3,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-f3",
+     "planId": "plan-free-00",
+     "featureKey": "kds_realtime",
+     "label": "Kitchen Display System",
+     "limitValue": null,
+     "isEnabled": false
+    },
+    {
+     "id": "ent-f4",
+     "planId": "plan-free-00",
+     "featureKey": "self_backups",
+     "label": "Self-Service Backups",
+     "limitValue": null,
+     "isEnabled": true
+    }
+   ]
+  },
+  {
+   "id": "plan-starter-01",
+   "code": "STARTER",
+   "name": "Starter Dining",
+   "tagline": "For growing single-outlet dine-in restaurants",
+   "monthlyInr": "1499.00",
+   "yearlyInr": "14990.00",
+   "trialDays": 14,
+   "isFree": false,
+   "isActive": true,
+   "entitlements": [
+    {
+     "id": "ent-s1",
+     "planId": "plan-starter-01",
+     "featureKey": "max_tables",
+     "label": "Up to 25 Tables",
+     "limitValue": 25,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-s2",
+     "planId": "plan-starter-01",
+     "featureKey": "max_staff",
+     "label": "Up to 12 Staff Accounts",
+     "limitValue": 12,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-s3",
+     "planId": "plan-starter-01",
+     "featureKey": "kds_realtime",
+     "label": "Kitchen Display System",
+     "limitValue": null,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-s4",
+     "planId": "plan-starter-01",
+     "featureKey": "self_backups",
+     "label": "Self-Service Backups",
+     "limitValue": null,
+     "isEnabled": true
+    }
+   ]
+  },
+  {
+   "id": "plan-growth-02",
+   "code": "GROWTH",
+   "name": "Growth Hospitality",
+   "tagline": "For high-volume multi-floor dining rooms",
+   "monthlyInr": "2999.00",
+   "yearlyInr": "29990.00",
+   "trialDays": 14,
+   "isFree": false,
+   "isActive": true,
+   "entitlements": [
+    {
+     "id": "ent-g1",
+     "planId": "plan-growth-02",
+     "featureKey": "max_tables",
+     "label": "Up to 80 Tables",
+     "limitValue": 80,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-g2",
+     "planId": "plan-growth-02",
+     "featureKey": "max_staff",
+     "label": "Up to 40 Staff Accounts",
+     "limitValue": 40,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-g3",
+     "planId": "plan-growth-02",
+     "featureKey": "kds_realtime",
+     "label": "Kitchen Display System",
+     "limitValue": null,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-g4",
+     "planId": "plan-growth-02",
+     "featureKey": "self_backups",
+     "label": "Self-Service Backups",
+     "limitValue": null,
+     "isEnabled": true
+    }
+   ]
+  },
+  {
+   "id": "plan-enterprise-03",
+   "code": "ENTERPRISE",
+   "name": "Flagship Pro",
+   "tagline": "For large hospitality groups & high-cover venues",
+   "monthlyInr": "5499.00",
+   "yearlyInr": "54990.00",
+   "trialDays": 14,
+   "isFree": false,
+   "isActive": true,
+   "entitlements": [
+    {
+     "id": "ent-e1",
+     "planId": "plan-enterprise-03",
+     "featureKey": "max_tables",
+     "label": "Unlimited Tables",
+     "limitValue": 500,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-e2",
+     "planId": "plan-enterprise-03",
+     "featureKey": "max_staff",
+     "label": "Unlimited Staff Accounts",
+     "limitValue": 250,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-e3",
+     "planId": "plan-enterprise-03",
+     "featureKey": "kds_realtime",
+     "label": "Kitchen Display System",
+     "limitValue": null,
+     "isEnabled": true
+    },
+    {
+     "id": "ent-e4",
+     "planId": "plan-enterprise-03",
+     "featureKey": "self_backups",
+     "label": "Self-Service Backups",
+     "limitValue": null,
+     "isEnabled": true
+    }
+   ]
+  }
+ ],
+ "subscriptions": [
+  {
+   "id": "sub-a",
+   "restaurantId": "rest-spice-courtyard",
+   "planId": "plan-growth-02",
+   "status": "ACTIVE",
+   "billingCycle": "MONTHLY",
+   "trialEndsAt": null,
+   "renewsAt": "2027-01-10T11:45:30.467Z",
+   "createdAt": "2026-12-17T11:45:30.439Z",
+   "updatedAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "sub-b",
+   "restaurantId": "rest-dakshin-coastal",
+   "planId": "plan-starter-01",
+   "status": "TRIALING",
+   "billingCycle": "MONTHLY",
+   "trialEndsAt": "2026-12-28T11:45:30.467Z",
+   "renewsAt": "2026-12-28T11:45:30.467Z",
+   "createdAt": "2026-12-17T11:45:30.439Z",
+   "updatedAt": "2026-12-17T11:45:30.439Z"
+  }
+ ],
+ "subscriptionHistory": [],
+ "saasPayments": [
+  {
+   "id": "saas-pay-1",
+   "restaurantId": "rest-spice-courtyard",
+   "subscriptionId": "sub-a",
+   "planName": "Growth Hospitality",
+   "billingCycle": "MONTHLY",
+   "amountInr": "2999.00",
+   "reference": "NEFT-2026-88412",
+   "recordedByUserId": "system-seed",
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  }
+ ],
+ "categories": [
+  {
+   "id": "cat-a-starters",
+   "restaurantId": "rest-spice-courtyard",
+   "name": "Tandoor Starters",
+   "hindiName": "तंदूर स्टार्टर्स",
+   "displayOrder": 1,
+   "isActive": true
+  },
+  {
+   "id": "cat-a-mains",
+   "restaurantId": "rest-spice-courtyard",
+   "name": "Signature Curries",
+   "hindiName": "स्पेशल करी",
+   "displayOrder": 2,
+   "isActive": true
+  },
+  {
+   "id": "cat-a-breads",
+   "restaurantId": "rest-spice-courtyard",
+   "name": "Artisanal Breads",
+   "hindiName": "रोटी और नान",
+   "displayOrder": 3,
+   "isActive": true
+  },
+  {
+   "id": "cat-b-tiffin",
+   "restaurantId": "rest-dakshin-coastal",
+   "name": "Coastal Signatures",
+   "hindiName": "तटीय व्यंजन",
+   "displayOrder": 1,
+   "isActive": true
+  }
+ ],
+ "menuItems": [
+  {
+   "id": "item-a1",
+   "restaurantId": "rest-spice-courtyard",
+   "categoryId": "cat-a-starters",
+   "name": "Charcoal Paneer Tikka",
+   "hindiName": "चारकोल पनीर टिक्का",
+   "description": "Cottage cheese marinated in smoked hung curd, Kashmiri chilli, and ajwain.",
+   "imageDataUrl": "",
+   "priceInr": "380.00",
+   "isVeg": true,
+   "spiceLevel": "MEDIUM",
+   "isBestseller": true,
+   "isAvailable": true,
+   "outOfStock": false,
+   "displayOrder": 1,
+   "variants": [
+    {
+     "id": "v-a1-reg",
+     "name": "Half (4 pcs)",
+     "priceDeltaInr": "0.00"
+    },
+    {
+     "id": "v-a1-lg",
+     "name": "Full (8 pcs)",
+     "priceDeltaInr": "240.00"
+    }
+   ],
+   "addons": [
+    {
+     "id": "ad-a1-mint",
+     "name": "Extra Mint Chutney",
+     "priceInr": "40.00"
+    },
+    {
+     "id": "ad-a1-onion",
+     "name": "Masala Laccha Onion",
+     "priceInr": "50.00"
+    }
+   ]
+  },
+  {
+   "id": "item-a2",
+   "restaurantId": "rest-spice-courtyard",
+   "categoryId": "cat-a-mains",
+   "name": "Old Delhi Butter Chicken",
+   "hindiName": "पुरानी दिल्ली बटर चिकन",
+   "description": "Tandoor-roasted chicken simmered in slow-cooked tomato fenugreek gravy.",
+   "imageDataUrl": "",
+   "priceInr": "520.00",
+   "isVeg": false,
+   "spiceLevel": "MILD",
+   "isBestseller": true,
+   "isAvailable": true,
+   "outOfStock": false,
+   "displayOrder": 2,
+   "variants": [
+    {
+     "id": "v-a2-boneless",
+     "name": "Boneless",
+     "priceDeltaInr": "60.00"
+    },
+    {
+     "id": "v-a2-bone",
+     "name": "With Bone",
+     "priceDeltaInr": "0.00"
+    }
+   ],
+   "addons": [
+    {
+     "id": "ad-a2-butter",
+     "name": "White Butter Dollop",
+     "priceInr": "45.00"
+    }
+   ]
+  },
+  {
+   "id": "item-a3",
+   "restaurantId": "rest-spice-courtyard",
+   "categoryId": "cat-a-mains",
+   "name": "24-Hour Dal Courtyard",
+   "hindiName": "दाल कोर्टयार्ड",
+   "description": "Whole black urad simmered overnight on embers with ginger and cream.",
+   "imageDataUrl": "",
+   "priceInr": "410.00",
+   "isVeg": true,
+   "spiceLevel": "MILD",
+   "isBestseller": false,
+   "isAvailable": true,
+   "outOfStock": false,
+   "displayOrder": 3,
+   "variants": [],
+   "addons": [
+    {
+     "id": "ad-a3-ghee",
+     "name": "Desi Ghee Tadka",
+     "priceInr": "60.00"
+    }
+   ]
+  },
+  {
+   "id": "item-a4",
+   "restaurantId": "rest-spice-courtyard",
+   "categoryId": "cat-a-breads",
+   "name": "Garlic Butter Naan",
+   "hindiName": "लहसुन बटर नान",
+   "description": "Crisp clay-oven flatbread brushed with roasted garlic butter.",
+   "imageDataUrl": "",
+   "priceInr": "95.00",
+   "isVeg": true,
+   "spiceLevel": "MILD",
+   "isBestseller": true,
+   "isAvailable": true,
+   "outOfStock": false,
+   "displayOrder": 4,
+   "variants": [],
+   "addons": []
+  },
+  {
+   "id": "item-b1",
+   "restaurantId": "rest-dakshin-coastal",
+   "categoryId": "cat-b-tiffin",
+   "name": "Kundapur Ghee Roast",
+   "hindiName": "कुंदापुर घी रोस्ट",
+   "description": "Secret Restaurant B coastal specialty roasted in clarified butter and Byadagi chillies.",
+   "imageDataUrl": "",
+   "priceInr": "490.00",
+   "isVeg": false,
+   "spiceLevel": "HOT",
+   "isBestseller": true,
+   "isAvailable": true,
+   "outOfStock": false,
+   "displayOrder": 1,
+   "variants": [],
+   "addons": []
+  }
+ ],
+ "diningAreas": [
+  {
+   "id": "area-a1",
+   "restaurantId": "rest-spice-courtyard",
+   "name": "Main Courtyard"
+  },
+  {
+   "id": "area-a2",
+   "restaurantId": "rest-spice-courtyard",
+   "name": "Terrace Lounge"
+  },
+  {
+   "id": "area-b1",
+   "restaurantId": "rest-dakshin-coastal",
+   "name": "Verandah Hall"
+  }
+ ],
+ "tables": [
+  {
+   "id": "tbl-a1",
+   "restaurantId": "rest-spice-courtyard",
+   "diningAreaId": "area-a1",
+   "tableNumber": "T-01",
+   "name": "Courtyard Window 1",
+   "capacity": 4
+  },
+  {
+   "id": "tbl-a2",
+   "restaurantId": "rest-spice-courtyard",
+   "diningAreaId": "area-a1",
+   "tableNumber": "T-02",
+   "name": "Courtyard Center 2",
+   "capacity": 6
+  },
+  {
+   "id": "tbl-a3",
+   "restaurantId": "rest-spice-courtyard",
+   "diningAreaId": "area-a2",
+   "tableNumber": "TR-1",
+   "name": "Terrace Cabana",
+   "capacity": 4
+  },
+  {
+   "id": "tbl-b1",
+   "restaurantId": "rest-dakshin-coastal",
+   "diningAreaId": "area-b1",
+   "tableNumber": "V-01",
+   "name": "Verandah Booth 1",
+   "capacity": 4
+  }
+ ],
+ "qrTokens": [
+  {
+   "id": "qr-a1",
+   "restaurantId": "rest-spice-courtyard",
+   "tableId": "tbl-a1",
+   "token": "sc-t01-live-token-8821",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z",
+   "revokedAt": null
+  },
+  {
+   "id": "qr-a2",
+   "restaurantId": "rest-spice-courtyard",
+   "tableId": "tbl-a2",
+   "token": "sc-t02-live-token-9943",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z",
+   "revokedAt": null
+  },
+  {
+   "id": "qr-a3",
+   "restaurantId": "rest-spice-courtyard",
+   "tableId": "tbl-a3",
+   "token": "sc-tr1-live-token-5510",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z",
+   "revokedAt": null
+  },
+  {
+   "id": "qr-b1",
+   "restaurantId": "rest-dakshin-coastal",
+   "tableId": "tbl-b1",
+   "token": "dc-v01-live-token-7712",
+   "isActive": true,
+   "createdAt": "2026-12-17T11:45:30.439Z",
+   "revokedAt": null
+  }
+ ],
+ "customers": [
+  {
+   "id": "cust-a1",
+   "restaurantId": "rest-spice-courtyard",
+   "name": "Meera Kapoor",
+   "phone": "+91 98111 22334",
+   "visitCount": 1,
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  },
+  {
+   "id": "5a112c30-075c-4e21-a81c-23ae49ae5a01",
+   "restaurantId": "rest-spice-courtyard",
+   "name": "Asha",
+   "phone": "+91 90000 11111",
+   "visitCount": 1,
+   "createdAt": "2026-12-17T11:45:30.500Z"
+  }
+ ],
+ "offers": [
+  {
+   "id": "offer-a1",
+   "restaurantId": "rest-spice-courtyard",
+   "code": "WELCOME10",
+   "title": "10% Off Courtyard Dining",
+   "discountType": "PERCENTAGE",
+   "discountValue": "10.00",
+   "minOrderInr": "500.00",
+   "applicableCategoryId": null,
+   "startsAt": "2026-12-16T11:45:30.467Z",
+   "endsAt": "2027-02-15T11:45:30.467Z",
+   "isActive": true
+  }
+ ],
+ "orders": [
+  {
+   "id": "e9fe4a1f-5772-45b0-9db2-20385c7b3c15",
+   "restaurantId": "rest-spice-courtyard",
+   "branchId": "branch-a-main",
+   "tableId": "tbl-a1",
+   "tableLabel": "T-01 · Courtyard Window 1",
+   "orderNumber": "SP-1003",
+   "idempotencyKey": "fixture-1",
+   "source": "WAITER",
+   "status": "PENDING",
+   "guestName": "Asha",
+   "guestPhone": "+91 90000 11111",
+   "notes": "",
+   "items": [
+    {
+     "id": "cee4ff88-2df6-4886-8cce-6fc5992cfaec",
+     "restaurantId": "rest-spice-courtyard",
+     "orderId": "e9fe4a1f-5772-45b0-9db2-20385c7b3c15",
+     "menuItemId": "item-a1",
+     "categoryId": "cat-a-starters",
+     "itemName": "Charcoal Paneer Tikka",
+     "quantity": 2,
+     "unitPriceInr": "380.00",
+     "variantName": null,
+     "addons": [],
+     "lineTotalInr": "760.00",
+     "notes": ""
+    }
+   ],
+   "statusHistory": [
+    {
+     "id": "967ed0ae-b3a5-4279-a3f4-26cc1292d86b",
+     "status": "PENDING",
+     "changedByUserId": "user-owner-a",
+     "changedAt": "2026-12-17T11:45:30.500Z"
+    }
+   ],
+   "createdAt": "2026-12-17T11:45:30.500Z",
+   "updatedAt": "2026-12-17T11:45:30.500Z"
+  },
+  {
+   "id": "ord-a1",
+   "restaurantId": "rest-spice-courtyard",
+   "branchId": "branch-a-main",
+   "tableId": "tbl-a1",
+   "tableLabel": "T-01 · Courtyard Window 1",
+   "orderNumber": "SC-1001",
+   "idempotencyKey": "seed-ord-a1",
+   "source": "QR",
+   "status": "PREPARING",
+   "guestName": "Meera Kapoor",
+   "guestPhone": "+91 98111 22334",
+   "notes": "Less spicy for paneer tikka",
+   "items": [
+    {
+     "id": "oi-a1",
+     "restaurantId": "rest-spice-courtyard",
+     "orderId": "ord-a1",
+     "menuItemId": "item-a1",
+     "categoryId": "cat-a-starters",
+     "itemName": "Charcoal Paneer Tikka",
+     "quantity": 1,
+     "unitPriceInr": "420.00",
+     "variantName": "Half (4 pcs)",
+     "addons": [
+      {
+       "name": "Extra Mint Chutney",
+       "priceInr": "40.00"
+      }
+     ],
+     "lineTotalInr": "420.00",
+     "notes": "Less spicy"
+    },
+    {
+     "id": "oi-a2",
+     "restaurantId": "rest-spice-courtyard",
+     "orderId": "ord-a1",
+     "menuItemId": "item-a4",
+     "categoryId": "cat-a-breads",
+     "itemName": "Garlic Butter Naan",
+     "quantity": 3,
+     "unitPriceInr": "95.00",
+     "variantName": null,
+     "addons": [],
+     "lineTotalInr": "285.00",
+     "notes": ""
+    }
+   ],
+   "statusHistory": [
+    {
+     "id": "osh-1",
+     "status": "PENDING",
+     "changedByUserId": null,
+     "changedAt": "2026-12-17T11:35:30.467Z"
+    },
+    {
+     "id": "osh-2",
+     "status": "PREPARING",
+     "changedByUserId": "user-chef-a",
+     "changedAt": "2026-12-17T11:40:30.467Z"
+    }
+   ],
+   "createdAt": "2026-12-17T11:35:30.467Z",
+   "updatedAt": "2026-12-17T11:40:30.467Z"
+  },
+  {
+   "id": "ord-a2",
+   "restaurantId": "rest-spice-courtyard",
+   "branchId": "branch-a-main",
+   "tableId": "tbl-a2",
+   "tableLabel": "T-02 · Courtyard Center 2",
+   "orderNumber": "SC-1002",
+   "idempotencyKey": "seed-ord-a2",
+   "source": "WAITER",
+   "status": "SERVED",
+   "guestName": "Siddharth Rao",
+   "guestPhone": "",
+   "notes": "",
+   "items": [
+    {
+     "id": "oi-a3",
+     "restaurantId": "rest-spice-courtyard",
+     "orderId": "ord-a2",
+     "menuItemId": "item-a2",
+     "categoryId": "cat-a-mains",
+     "itemName": "Old Delhi Butter Chicken",
+     "quantity": 1,
+     "unitPriceInr": "580.00",
+     "variantName": "Boneless",
+     "addons": [],
+     "lineTotalInr": "580.00",
+     "notes": ""
+    },
+    {
+     "id": "oi-a4",
+     "restaurantId": "rest-spice-courtyard",
+     "orderId": "ord-a2",
+     "menuItemId": "item-a3",
+     "categoryId": "cat-a-mains",
+     "itemName": "24-Hour Dal Courtyard",
+     "quantity": 1,
+     "unitPriceInr": "410.00",
+     "variantName": null,
+     "addons": [],
+     "lineTotalInr": "410.00",
+     "notes": ""
+    }
+   ],
+   "statusHistory": [
+    {
+     "id": "osh-3",
+     "status": "PENDING",
+     "changedByUserId": "user-waiter-a",
+     "changedAt": "2026-12-17T10:45:30.467Z"
+    },
+    {
+     "id": "osh-4",
+     "status": "SERVED",
+     "changedByUserId": "user-waiter-a",
+     "changedAt": "2026-12-17T11:15:30.467Z"
+    }
+   ],
+   "createdAt": "2026-12-17T10:45:30.467Z",
+   "updatedAt": "2026-12-17T11:15:30.467Z"
+  }
+ ],
+ "bills": [
+  {
+   "id": "a721071e-9f3f-4832-9edd-346a4f520eeb",
+   "restaurantId": "rest-spice-courtyard",
+   "orderId": "e9fe4a1f-5772-45b0-9db2-20385c7b3c15",
+   "billNumber": "INV-SP-1003-2",
+   "offerCode": null,
+   "subtotalInr": "760.00",
+   "discountInr": "0.00",
+   "taxableAmountInr": "760.00",
+   "serviceChargeInr": "38.00",
+   "cgstPercent": "2.50",
+   "sgstPercent": "2.50",
+   "cgstInr": "19.95",
+   "sgstInr": "19.95",
+   "totalPayableInr": "837.90",
+   "paidAmountInr": "150.00",
+   "paymentStatus": "PARTIALLY_PAID",
+   "customerMarkedUpiPaidAt": null,
+   "createdAt": "2026-12-17T11:45:30.501Z"
+  },
+  {
+   "id": "bill-a2",
+   "restaurantId": "rest-spice-courtyard",
+   "orderId": "ord-a2",
+   "billNumber": "INV-SC-1002",
+   "offerCode": null,
+   "subtotalInr": "990.00",
+   "discountInr": "0.00",
+   "taxableAmountInr": "990.00",
+   "serviceChargeInr": "49.50",
+   "cgstPercent": "2.50",
+   "sgstPercent": "2.50",
+   "cgstInr": "25.99",
+   "sgstInr": "25.99",
+   "totalPayableInr": "1091.48",
+   "paidAmountInr": "1091.48",
+   "paymentStatus": "PAID",
+   "customerMarkedUpiPaidAt": null,
+   "createdAt": "2026-12-17T11:17:10.467Z"
+  }
+ ],
+ "payments": [
+  {
+   "id": "25f299e1-5d5c-48ab-94fa-2690800df22b",
+   "restaurantId": "rest-spice-courtyard",
+   "billId": "a721071e-9f3f-4832-9edd-346a4f520eeb",
+   "method": "UPI",
+   "amountInr": "50.00",
+   "referenceId": "",
+   "status": "PAID",
+   "verifiedByUserId": "user-owner-a",
+   "notes": "Split tender",
+   "createdAt": "2026-12-17T11:45:30.502Z"
+  },
+  {
+   "id": "8543b063-7ed4-4b94-b9c6-05eea2b818ea",
+   "restaurantId": "rest-spice-courtyard",
+   "billId": "a721071e-9f3f-4832-9edd-346a4f520eeb",
+   "method": "CASH",
+   "amountInr": "100.00",
+   "referenceId": "",
+   "status": "PAID",
+   "verifiedByUserId": "user-owner-a",
+   "notes": "Split tender",
+   "createdAt": "2026-12-17T11:45:30.502Z"
+  },
+  {
+   "id": "pay-a2",
+   "restaurantId": "rest-spice-courtyard",
+   "billId": "bill-a2",
+   "method": "UPI",
+   "amountInr": "1091.48",
+   "referenceId": "UPI-634910293",
+   "status": "PAID",
+   "verifiedByUserId": "user-owner-a",
+   "notes": "Verified on counter",
+   "createdAt": "2026-12-17T11:18:00.467Z"
+  }
+ ],
+ "backupJobs": [],
+ "auditLogs": [
+  {
+   "restaurantId": "rest-spice-courtyard",
+   "actorUserId": "user-owner-a",
+   "actorScope": "TENANT",
+   "action": "PAYMENT_RECORDED",
+   "targetType": "BILL",
+   "targetId": "a721071e-9f3f-4832-9edd-346a4f520eeb",
+   "metadata": {
+    "billNumber": "INV-SP-1003-2",
+    "paidAmountInr": "150.00",
+    "status": "PARTIALLY_PAID"
+   },
+   "id": "baf5d7c7-45a8-4858-bafb-dd7851ee597e",
+   "createdAt": "2026-12-17T11:45:30.502Z"
+  },
+  {
+   "id": "dbd747d4-42c0-4da4-b515-4a23f5dade2a",
+   "restaurantId": "rest-spice-courtyard",
+   "actorUserId": "user-owner-a",
+   "actorScope": "TENANT",
+   "action": "WORKSPACE_SEEDED",
+   "targetType": "RESTAURANT",
+   "targetId": "rest-spice-courtyard",
+   "metadata": {
+    "note": "Development sample workspace initialized"
+   },
+   "createdAt": "2026-12-17T11:45:30.439Z"
+  }
+ ],
+ "supportRequests": [],
+ "notifications": [],
+ "platformSettings": {
+  "platformName": "RasoiOS",
+  "defaultTrialDays": 14,
+  "inactivityReminderDays": 21,
+  "allowFreePlan": true,
+  "supportEmail": "support@rasoios.in"
+ },
+ "superAdminClaimedHash": null
+}

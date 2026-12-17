@@ -1,61 +1,142 @@
-# Architecture - RasoiOS
+# How RasoiOS is built
 
-## Overview
+For whoever changes the code next, including you in a year.
+
+## The big picture
 
 ```
-Browser (React SPA, Vite build in dist/)
-   │  fetch /api/*   (HttpOnly session cookie or Bearer token)
-   ▼
-Express API  ── Vercel: api/index.ts (serverless)   Local: server.ts
-   │  apps/api/src/router.ts  ->  domainService.ts (business rules, tenant checks, RBAC)
-   ▼
-DataStoreManager (store.ts)  ── whole app state held in memory, saved through a StateBackend
-   ├─ Supabase table  rasoios_app_state   (production)
-   ├─ Local file      data/rasoios-dev-store.json   (your PC without Supabase)
-   └─ Supabase Storage bucket rasoios-backups   (backup ZIP files)
+Phone, tablet or computer (React app)
+ ├─ Supabase Auth       sign in
+ ├─ Supabase database   reads and simple edits   → protected by row rules
+ │                      orders, bills, payments  → SQL functions
+ ├─ Supabase Realtime   order changes, pushed to staff screens
+ ├─ Supabase Storage    photos
+ └─ Vercel /api         only work that needs the secret key
 ```
 
-## Supabase usage (complete list)
+Three decisions explain most of the code:
 
-| Feature | Used for | Code |
+1. **The database is the authority.** Prices, tax, permissions, plan limits and end dates are checked inside Postgres. The app can be wrong or hacked and the data stays right.
+2. **The browser talks to Supabase directly.** This is faster, and keeps Vercel use close to zero.
+3. **Download little.** Staff screens load open orders once and then receive only changes. Dashboards read daily totals. The guest menu is kept on Vercel's CDN for 30 seconds.
+
+## Database
+
+Tables (`0001_schema.sql`):
+
+| Group | Tables |
+|---|---|
+| People | `profiles`, `platform_admins`, `memberships` |
+| Restaurants | `restaurants`, `restaurant_settings` |
+| Plans | `plans`, `subscriptions`, `subscription_events`, `saas_payments`, `trial_claims` |
+| Menu and tables | `menu_categories`, `menu_items`, `dining_areas`, `dining_tables` (with the QR code), `offers` |
+| Sales | `orders`, `bills`, `payments`, `customers`, `daily_sales` |
+| Platform | `backups`, `notifications`, `support_requests`, `audit_logs`, `platform_settings` |
+| Server only | `private.counters`, `private.rate_limits`, `private.job_state`, `private.role_permissions`; `legacy_credentials` until clean-up |
+
+Things worth knowing:
+
+- Every restaurant table has `restaurant_id`, and the indexes start with it.
+- **Order lines are JSON on the order**, with the name and price copied in. They are always read together, take much less room than a separate table, and never change when the menu does.
+- `bills` and `payments` survive when an old order is archived.
+- `orders.closed_at` is empty while an order is open. It is set when the order is served and paid, or cancelled. Staff screens load only open orders.
+- Order and invoice numbers come from `private.counters`, locked per restaurant, so there are no gaps or repeats.
+- Days are counted in the restaurant's own timezone.
+
+### Who may do what
+
+`shared/rbac.ts` lists the permissions of each role. `private.role_permissions` in `0002_security.sql` holds the same list, and a test fails if they differ.
+
+| Role | Can |
+|---|---|
+| Owner | everything, including the plan |
+| Admin | everything except the plan |
+| Manager | orders, kitchen, billing, menu, tables, offers, reports |
+| Cashier | bills, payments, customers, reports |
+| Waiter | take and serve orders |
+| Chef | kitchen board |
+
+Row rules use two helpers: `private.can_read('menu:read')` gives the restaurants where the person has that permission, and `private.can_write('menu:write')` also needs a plan that has not ended. Nothing is allowed by default: each table starts with no access, then gets only what the app uses.
+
+### Functions
+
+Anything with money or several steps is one SQL function, so it happens completely or not at all. The main ones:
+
+`place_order` · `place_qr_order` · `edit_order` · `set_order_status` · `create_bill` · `record_payment` (`0003_operations.sql`)
+`dashboard` · `report_summary` · `admin_*` · `run_daily_job` (`0004_reports_admin.sql`)
+
+`private.fail('message')` stops with a message that the user sees. Any other error is shown as a general message.
+
+## Server
+
+`server/app.ts` is the whole API:
+
+| Route | For |
+|---|---|
+| `GET /api/health` | Checks the connection |
+| `GET /api/menu` | Guest menu, kept by the CDN |
+| `POST /api/register` | New owner account, waiting for approval |
+| `POST /api/legacy-login` | First sign-in after version 1 |
+| `POST /api/staff`, `/api/staff/reset-password` | Staff accounts |
+| `POST /api/admin/reset-password` | Owner passwords |
+| `POST /api/backups`, `/api/backups/restore` | Backups. Files go straight to Storage, so size is not limited by Vercel |
+| `GET /api/cron/daily` | The nightly job |
+
+Only files in `server/` and `scripts/` may use `adminClient()`. It skips every rule, so each route checks the person first. Never import it from `src/`.
+
+In `server/`, `shared/` and `scripts/`, imports end in `.js` even though the files are `.ts`. Node on Vercel needs this.
+
+## App
+
+```
+src/App.tsx        addresses, and who may open them
+src/components/    ui.tsx (buttons, fields, dialogs), charts, order pieces, image picker
+src/features/      public, auth, workspace, guest, admin: one file per screen
+src/lib/           supabase, session, live (orders), data (loading and saving), cart, media, print
+```
+
+- Read with `useQuery`, change with `useAction` from `lib/data.ts`. It shows the result and refreshes the lists you name.
+- `useWorkspace()` gives the restaurant, `can('permission')` and `readOnly`.
+- `useLive()` gives open orders. Do not open a second live connection.
+- Each area of the app is downloaded only when opened.
+
+**Photos** are made smaller in the browser before upload (`lib/media.ts`): menu 640 px, at most 60 KB, plus a small copy; profile 256 px, 15 KB; logo 320 px, 20 KB. Each upload has a new name, so browsers can keep it for a year. Unused files are removed by the daily job.
+
+## How to
+
+### Add a column or table
+
+1. Make the next file, such as `supabase/migrations/0005_table_notes.sql`. **Never edit a file that has already been run.**
+2. Write the change, and for a new table also `enable row level security`, the grants and the rules. Copy the pattern from `0002_security.sql`.
+3. Give new required columns a `default`. Otherwise older backups cannot be restored.
+4. New restaurant tables also belong in `export_restaurant`, `import_restaurant` and `clear_restaurant`, or backups will miss them. Re-create those functions in the new file with `create or replace`.
+5. Add the type to `shared/types.ts`, then run `npm test`. The tests run every file in order.
+6. Run the file in Supabase, then deploy the code.
+
+### Add a screen
+
+1. Make `src/features/workspace/Thing.tsx`.
+2. Add it to `nav.ts` (address, name, icon, permission) and to `SCREENS` in `Shell.tsx`. The menu, search and access follow from that.
+
+### Add a permission
+
+Add it in `shared/rbac.ts`, and insert the same rows into `private.role_permissions` in a new migration.
+
+## Growing
+
+| Size | What to change | Code |
 |---|---|---|
-| Postgres table `rasoios_app_state` | The application state, one JSON row (`id='primary'`) with a `version` number | `persistence.ts` `SupabaseStateBackend` |
-| Postgres function `rasoios_save_state` | Atomic "save only if nobody else saved first" | same, `database/supabase_setup.sql` |
-| Storage bucket `rasoios-backups` (private) | Backup ZIPs at `<restaurantId>/<backupId>.zip` | `persistence.ts` `SupabaseBlobStore` |
+| 10 to 20 restaurants | Nothing | none |
+| A free limit is near | Supabase Pro | none |
+| Many photo views | CDN in front of the `media` bucket, `VITE_MEDIA_BASE_URL` | none |
+| Hundreds of restaurants | Larger Supabase compute, and split `orders` by month | one migration |
+| Online payments | A payment provider that calls a new `/api` route, which then calls `record_payment` or `admin_record_subscription` | one route |
+| Email | Set up SMTP in Supabase Auth, then password reset by email can replace temporary passwords | small |
 
-Not used: Supabase Auth, Realtime, Edge Functions, anon/publishable key, `DATABASE_URL`.
+Moving away from Supabase stays possible: it is ordinary Postgres, and the rules are in the SQL files.
 
-## How a request is processed (consistency model)
+## Tests
 
-1. The router lets **one request at a time** run per server instance.
-2. `ensureLoaded()` asks Supabase for the stored `version` (tiny query). If another instance saved, the full state is reloaded.
-3. The route handler changes the in-memory state and calls `save()` (marks it "dirty").
-4. Before the response is sent, `flush()` writes the state with **compare-and-swap**: Supabase accepts it only if the version is still the one we loaded.
-5. If another instance saved first, nothing is overwritten: the API answers `409 CONCURRENT_UPDATE`, drops the local change, and the browser (`src/lib/api.ts`) retries automatically (up to 3 times).
-6. If the write fails (network, paused project) the API answers `503` and the change is not reported as saved.
+`npm test` runs the real SQL files on Postgres inside Node. It covers separation between restaurants for every table, each role, prices and tax, repeated orders, plan limits, trials, reports across days, backups and the move from version 1.
 
-This keeps data correct for a small/medium number of restaurants. Because the entire dataset is one JSON document, every save writes all of it; when you outgrow this (many restaurants, heavy order volume) the next step is moving orders/bills into real tables (see ROADMAP). Restaurant logos / UPI QR images are stored inline in the state, so keep them small.
-
-## Real-time kitchen screen
-
-`GET /api/tenant/kds/stream` is Server-Sent Events on a long-running server (instant). On Vercel the endpoint answers `POLL_FALLBACK` and the KDS page polls every few seconds.
-
-## API routes
-
-All under `/api`. "Tenant" routes need a logged-in restaurant user with the right role; "Admin" routes need Super Admin.
-
-**Public:** `GET /health` · `GET /public/plans` · `POST /public/contact` · `GET /public/r/:slug/table/:token` · `POST /public/r/:slug/table/:token/orders` · `GET /public/r/:slug/orders/:orderId` · `POST /public/r/:slug/orders/:orderId/upi-submitted`
-
-**Auth:** `POST /auth/register` · `/auth/verify-email` · `/auth/resend-verification` · `/auth/login` · `/auth/forgot-password` · `/auth/reset-password` · `/auth/logout` · `GET /auth/me` · `POST /auth/switch-workspace` · `POST /onboarding/restaurant`
-
-**Tenant:** `/tenant/dashboard` · `/tenant/settings` (GET, PATCH) · `/tenant/menu` · `/tenant/categories` (+`/:id`) · `/tenant/menu-items` (+`/:id`) · `/tenant/dining-areas` · `/tenant/tables` (+`/:id`, `/:id/regenerate-qr`, `/:id/revoke-qr`) · `/tenant/orders` (+`/:id`, `/:id/status`) · `/tenant/kds/stream` · `/tenant/billing` · `/tenant/bills` · `/tenant/payments` · `/tenant/offers` (+`/:id`) · `/tenant/customers` · `/tenant/staff` (+`/:id`) · `/tenant/reports/summary` · `/tenant/reports/export.csv` · `/tenant/backups` (GET, POST, `/:id/download`, `/preview`, `/restore`) · `/tenant/subscription` (+`/change`)
-
-**Admin:** `GET /admin/claim-status` · `POST /admin/auth` · `GET /admin/overview` · `/admin/restaurants/:id` (`/status`, `/extend-trial`, `/activate-subscription`, `/notify`, DELETE) · `/admin/plans` · `/admin/support/:id` · `/admin/settings`
-
-## Frontend routes
-
-`/` `/features` `/pricing` `/about` `/contact` `/terms` `/privacy` (public) · `/register` `/login` `/forgot-password` `/onboarding` · `/app/*` (restaurant workspace) · `/r/:slug/table/:token` (customer QR menu) · `/admin/*` (Super Admin)
-
-## Tenant isolation
-
-Every tenant record carries `restaurantId`. The server derives the restaurant only from the logged-in user's membership (never from request input), checks role permissions (`packages/shared/src/rbac.ts`), and filters every query by that id. Covered by tests in `tests/security-and-domain.test.ts`.
+It does not cover Supabase's own services (sign-in, storage, live connections), Vercel, or two people writing at the very same moment. Check the first three with the list in [SETUP.md](SETUP.md), part 7.

@@ -1,93 +1,105 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { apiRequest } from './lib/api';
-import { RouterProvider, useRouter } from './lib/router';
-import { ThemeProvider } from './lib/theme';
-import { ForgotPasswordPage, LoginPage, MePayload, OnboardingPage, RegisterPage } from './pages/AuthPages';
-import { PublicSite } from './pages/PublicSite';
+import { Component, lazy, ReactNode, Suspense, useEffect } from 'react';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { Button, Empty, Spinner } from './components/ui';
+import { SessionProvider, useSession } from './lib/session';
+import { isConfigured } from './lib/supabase';
 
-// Heavy screens are loaded only when visited (keeps the first page load small).
-const CustomerQrPage = lazy(() => import('./pages/CustomerQrPage').then((m) => ({ default: m.CustomerQrPage })));
-const RestaurantShell = lazy(() => import('./pages/RestaurantShell').then((m) => ({ default: m.RestaurantShell })));
-const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
+// Each area loads only when it is opened, so a guest scanning a QR code never downloads the staff app.
+const Site = lazy(() => import('./features/public/Site'));
+const GuestMenu = lazy(() => import('./features/guest/GuestMenu'));
+const Login = lazy(() => import('./features/auth/Login'));
+const Register = lazy(() => import('./features/auth/Register'));
+const Onboarding = lazy(() => import('./features/auth/Onboarding'));
+const ChangePassword = lazy(() => import('./features/auth/ChangePassword'));
+const Waiting = lazy(() => import('./features/auth/Waiting'));
+const Shell = lazy(() => import('./features/workspace/Shell'));
+const Admin = lazy(() => import('./features/admin/Admin'));
 
-function PageLoading() {
-  return (
-    <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#121110] flex items-center justify-center text-sm text-[#635D56] dark:text-[#A8A096]">
-      Loading...
-    </div>
-  );
+class ErrorBoundary extends Component<{ children: ReactNode; path: string }, { failed: boolean; path: string }> {
+  state = { failed: false, path: this.props.path };
+  static getDerivedStateFromError = () => ({ failed: true });
+  static getDerivedStateFromProps = (props: { path: string }, state: { path: string }) => (props.path === state.path ? null : { failed: false, path: props.path });
+  componentDidCatch(error: Error) {
+    console.error(error);
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="mx-auto max-w-lg p-6 pt-24">
+        <Empty title="This page could not be opened" action={<Button onClick={() => location.reload()}>Reload</Button>}>
+          RasoiOS may have just been updated. Reloading usually fixes this. Your data is safe.
+        </Empty>
+      </div>
+    );
+  }
 }
 
-function AppRoutes() {
-  const { pathname, navigate } = useRouter();
-  const [me, setMe] = useState<MePayload | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
+/** Sends people to sign in, to the waiting page or to a new password before anything else. */
+function SignedIn() {
+  const { loading, me, error, signOut } = useSession();
+  const { pathname } = useLocation();
+  if (loading) return <Spinner />;
+  if (error)
+    return (
+      <div className="mx-auto max-w-lg p-6 pt-24">
+        <Empty
+          title="RasoiOS could not be reached"
+          action={
+            <div className="flex gap-2">
+              <Button onClick={() => location.reload()}>Try again</Button>
+              <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
+            </div>
+          }
+        >
+          {error.message}
+        </Empty>
+      </div>
+    );
+  if (!me) return <Navigate to="/login" state={{ from: pathname }} replace />;
+  if (me.profile.status !== 'ACTIVE') return <Waiting />;
+  if (me.profile.must_change_password) return <ChangePassword />;
+  return <Outlet />;
+}
 
+function WorkspaceGate() {
+  const { me, workspace } = useSession();
+  if (!workspace) return <Navigate to={me?.is_admin ? '/admin' : '/onboarding'} replace />;
+  return <Shell key={workspace.restaurant_id} />;
+}
+
+export function App() {
+  const { pathname } = useLocation();
   useEffect(() => {
-    apiRequest<MePayload>('/auth/me')
-      .then((res) => setMe(res))
-      .catch(() => setMe(null))
-      .finally(() => setAuthChecked(true));
-  }, []);
-
-  // Customer QR route: /r/:slug/table/:token
-  const qrMatch = pathname.match(/^\/r\/([^/]+)\/table\/([^/]+)$/);
-  if (qrMatch) {
-    return <CustomerQrPage slug={decodeURIComponent(qrMatch[1])} token={decodeURIComponent(qrMatch[2])} />;
-  }
-
-  // Super Admin routes
-  if (pathname.startsWith('/admin')) {
-    return <SuperAdminPage route={pathname} />;
-  }
-
-  // Auth & Onboarding routes
-  if (pathname === '/register') {
-    return <RegisterPage onAuthenticated={(nextMe) => setMe(nextMe)} />;
-  }
-  if (pathname === '/login') {
-    return <LoginPage onAuthenticated={(nextMe) => setMe(nextMe)} />;
-  }
-  if (pathname === '/forgot-password') {
-    return <ForgotPasswordPage />;
-  }
-  if (pathname === '/onboarding') {
-    if (!authChecked) return null;
-    if (!me) {
-      navigate('/login', true);
-      return null;
+    window.scrollTo(0, 0);
+    // The website and the guest menu set their own titles.
+    if (/^\/(app|admin|login|register|onboarding)/.test(pathname)) {
+      const page = pathname.split('/').filter(Boolean).pop()!.replace('-', ' ');
+      document.title = `${page[0].toUpperCase()}${page.slice(1)} | RasoiOS`;
     }
-    return <OnboardingPage me={me} onOnboarded={(nextMe) => setMe(nextMe)} />;
-  }
-
-  // Authenticated Restaurant Workspace routes
-  if (pathname.startsWith('/app')) {
-    if (!authChecked) {
-      return (
-        <div className="min-h-screen bg-[#FAF9F7] dark:bg-[#121110] flex items-center justify-center text-sm text-[#635D56] dark:text-[#A8A096]">
-          Loading workspace...
-        </div>
-      );
-    }
-    if (!me) {
-      return <LoginPage onAuthenticated={(nextMe) => setMe(nextMe)} />;
-    }
-    return <RestaurantShell route={pathname} me={me} onMeChange={setMe} />;
-  }
-
-  // Public Marketing Website routes
-  const publicRoutes = ['/', '/features', '/pricing', '/about', '/contact', '/terms', '/privacy'];
-  return <PublicSite route={publicRoutes.includes(pathname) ? pathname : '/'} />;
-}
-
-export default function App() {
+  }, [pathname]);
+  if (!isConfigured)
+    return (
+      <div className="mx-auto max-w-lg p-6 pt-24">
+        <Empty title="RasoiOS is not connected to a database yet">Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then restart or redeploy. See docs/SETUP.md.</Empty>
+      </div>
+    );
   return (
-    <ThemeProvider>
-      <RouterProvider>
-        <Suspense fallback={<PageLoading />}>
-          <AppRoutes />
-        </Suspense>
-      </RouterProvider>
-    </ThemeProvider>
+    <ErrorBoundary path={pathname}>
+      <Suspense fallback={<Spinner />}>
+        <Routes>
+          <Route path="/r/:slug/table/:token" element={<GuestMenu />} />
+          <Route element={<SessionProvider><Outlet /></SessionProvider>}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route element={<SignedIn />}>
+              <Route path="/onboarding" element={<Onboarding />} />
+              <Route path="/app/*" element={<WorkspaceGate />} />
+              <Route path="/admin/*" element={<Admin />} />
+            </Route>
+          </Route>
+          <Route path="/*" element={<Site />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
   );
 }

@@ -1,46 +1,49 @@
 {
   "name": "rasoios",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "node scripts/run-prod.mjs",
+    "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "data:reset": "node scripts/reset-platform-data.mjs",
-    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/security-and-domain.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "migrate:v1": "tsx scripts/migrate-v1.ts"
+  },
+  "engines": {
+    "node": ">=22.22"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/node": "^22.14.0",
-    "@types/qrcode": "^1.5.6",
-    "@vitejs/plugin-react": "^6.1.1",
-    "data": "^4.0.0",
-    "decimal.js": "^10.6.0",
-    "dotenv": "^17.2.3",
-    "express": "^4.21.2",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/noto-sans-devanagari": "^5.3.2",
+    "@supabase/supabase-js": "^2.120.1",
+    "@tanstack/react-query": "^5.108.7",
+    "clsx": "^2.1.1",
     "jszip": "^3.10.2",
-    "lucide-react": "^0.546.0",
+    "lucide-react": "^1.94.0",
     "qrcode": "^1.5.4",
-    "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "recharts": "^3.11.3",
-    "vite": "^8.3.0",
+    "radix-ui": "^1.9.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/express": "^4.17.21",
-    "@types/react": "^19.3.0",
+    "@electric-sql/pglite": "^0.6.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.20.8",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
-  },
-  "engines": {
-    "node": ">=20"
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
   }
 }

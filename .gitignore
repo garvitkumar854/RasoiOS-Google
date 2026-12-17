@@ -1,11 +1,9 @@
 node_modules/
-build/
 dist/
-coverage/
-data/
 .vercel/
 .DS_Store
 *.log
 .env*
 !.env.example
-bun.lock
+# Version 1 source, kept on your computer only
+RasoiOS-v1-backup.zip

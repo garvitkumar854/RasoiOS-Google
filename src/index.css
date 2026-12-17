@@ -1,64 +1,119 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/noto-sans-devanagari';
+
 @custom-variant dark (&:where(.dark, .dark *));
 
-@layer base {
-  :root {
-    --background: #FAF9F7;
-    --surface: #FFFFFF;
-    --surface-muted: #F3F0EB;
-    --border-hairline: #E5E0D8;
-    --foreground: #1A1816;
-    --muted-foreground: #635D56;
-    --primary: #C2410C;
-    --primary-hover: #9A3412;
-    --primary-foreground: #FFFFFF;
-    --status-success: #15803D;
-    --status-warning: #B45309;
-    --status-danger: #B91C1C;
-    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
-    --font-sans: 'DM Sans', system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  }
+/* Every colour in the app comes from here. See docs/DESIGN_SYSTEM.md. */
+:root {
+  --canvas: #faf9f7;
+  --surface: #ffffff;
+  --sunken: #f3f0eb;
+  --line: #e5e0d8;
+  --ink: #1a1816;
+  --soft: #635d56;
+  --brand: #c2410c;
+  --brand-strong: #9a3412;
+  --brand-tint: #fdf0e9;
+  --on-brand: #ffffff;
+  --good: #15803d;
+  --good-tint: #ecf8f0;
+  --warn: #a14a07;
+  --warn-tint: #fdf4e3;
+  --bad: #b91c1c;
+  --bad-tint: #fdeeee;
+  --chart-1: #c2410c;
+  --chart-2: #00897b;
+  --chart-3: #7c6bd6;
+  color-scheme: light;
+}
 
-  .dark {
-    --background: #121110;
-    --surface: #1B1917;
-    --surface-muted: #24211E;
-    --border-hairline: #2E2A26;
-    --foreground: #F5F2ED;
-    --muted-foreground: #A8A096;
-    --primary: #EA580C;
-    --primary-hover: #F97316;
-    --primary-foreground: #FFFFFF;
-    --status-success: #22C55E;
-    --status-warning: #F59E0B;
-    --status-danger: #EF4444;
-  }
+.dark {
+  --canvas: #121110;
+  --surface: #1b1917;
+  --sunken: #24211e;
+  --line: #34302b;
+  --ink: #f5f2ed;
+  --soft: #a8a096;
+  --brand: #f0743a;
+  --brand-strong: #f58a57;
+  --brand-tint: #35200f;
+  --on-brand: #1a0d05;
+  --good: #4ade80;
+  --good-tint: #12291a;
+  --warn: #fbbf24;
+  --warn-tint: #2e230c;
+  --bad: #f87171;
+  --bad-tint: #341616;
+  --chart-1: #e8632b;
+  --chart-2: #1d9e8f;
+  --chart-3: #8b7be0;
+  color-scheme: dark;
+}
 
-  html {
-    font-family: var(--font-sans);
-    scroll-behavior: smooth;
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-tint: var(--brand-tint);
+  --color-on-brand: var(--on-brand);
+  --color-good: var(--good);
+  --color-good-tint: var(--good-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+  --color-bad: var(--bad);
+  --color-bad-tint: var(--bad-tint);
+  --font-sans: 'Geist Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
+  --animate-in: in 160ms ease-out;
+  --animate-up: up 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @keyframes in {
+    from { opacity: 0; }
   }
-
-  h1, h2, h3, h4, .font-display {
-    font-family: var(--font-display);
-  }
-
-  .font-mono-tabular {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
+  @keyframes up {
+    from { opacity: 0; transform: translateY(12px); }
   }
 }
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+  button:not(:disabled), [role='button'], summary, select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  /* iOS zooms into inputs smaller than 16px. */
+  @media (max-width: 640px) {
+    input, select, textarea { font-size: 16px !important; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Only the receipt or QR sheet is printed (src/lib/print.ts opens it in its own frame). */

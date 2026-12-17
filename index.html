@@ -2,27 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RasoiOS — Multi-Tenant Restaurant Management SaaS</title>
-    <meta
-      name="description"
-      content="Multi-tenant Restaurant Management SaaS for Indian restaurants with QR table ordering, Waiter POS, KDS, GST billing, self-service backups, and Super Admin governance."
-    />
-    <meta property="og:title" content="RasoiOS — Multi-Tenant Restaurant Management SaaS" />
-    <meta
-      property="og:description"
-      content="Multi-tenant Restaurant Management SaaS for Indian restaurants with QR table ordering, Waiter POS, KDS, GST billing, self-service backups, and Super Admin governance."
-    />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>RasoiOS: QR ordering, kitchen and GST billing for restaurants</title>
+    <meta name="description" content="Table QR ordering, waiter POS, live kitchen board and GST billing for Indian restaurants. No commission on your orders." />
+    <meta property="og:title" content="RasoiOS" />
+    <meta property="og:description" content="Table QR ordering, waiter POS, live kitchen board and GST billing for Indian restaurants." />
+    <meta name="theme-color" content="#FAF9F7" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Before first paint, so dark mode never flashes white.
+      var t = localStorage.getItem('theme');
+      if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+    </script>
   </head>
-  <body class="bg-[#FAF9F7] text-[#1A1816] dark:bg-[#121110] dark:text-[#F5F2ED] antialiased">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
