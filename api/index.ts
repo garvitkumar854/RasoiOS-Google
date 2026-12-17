@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
-import { createApiRouter } from '../apps/api/src/router';
+import { createApiRouter } from '../apps/api/src/router.js';
 
 const app = express();
 app.set('trust proxy', 1);

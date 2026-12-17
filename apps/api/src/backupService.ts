@@ -14,9 +14,9 @@ import {
   RestaurantSettings,
   RestaurantTable,
   TableQrToken,
-} from '../../../packages/shared/src/types';
-import { generateId, sha256Hex } from './crypto';
-import { StoreState } from './store';
+} from '../../../packages/shared/src/types.js';
+import { generateId, sha256Hex } from './crypto.js';
+import { StoreState } from './store.js';
 
 export const BACKUP_ARCHIVE_VERSION = '1.0.0';
 

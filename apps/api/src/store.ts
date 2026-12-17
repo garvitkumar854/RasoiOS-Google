@@ -34,9 +34,9 @@ import {
   TableQrToken,
   TrialEligibilityRecord,
   User,
-} from '../../../packages/shared/src/types';
-import { generateId, generateOpaqueToken, hashPassword, sha256Hex } from './crypto';
-import { getSupabaseAdminClient } from './supabase';
+} from '../../../packages/shared/src/types.js';
+import { generateId, generateOpaqueToken, hashPassword, sha256Hex } from './crypto.js';
+import { getSupabaseAdminClient } from './supabase.js';
 
 export interface SessionRecord {
   tokenHash: string;

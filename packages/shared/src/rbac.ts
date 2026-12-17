@@ -1,4 +1,4 @@
-import { StaffRole } from './types';
+import { StaffRole } from './types.js';
 
 export type TenantPermission =
   | 'dashboard:read'

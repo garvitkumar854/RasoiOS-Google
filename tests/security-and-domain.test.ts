@@ -17,7 +17,9 @@ function setupTwoTenants() {
     mobile: '+91 90000 00001',
     password: 'Password@123',
   });
-  svc.verifyEmail(regA.devVerificationToken!);
+  if (regA.devVerificationToken) {
+    svc.verifyEmail(regA.devVerificationToken);
+  }
   const ctxA0 = svc.authenticateToken(regA.sessionToken);
   const onboardA = svc.onboardRestaurant(ctxA0, {
     name: 'Alpha Kitchen',
@@ -40,7 +42,9 @@ function setupTwoTenants() {
     mobile: '+91 90000 00002',
     password: 'Password@123',
   });
-  svc.verifyEmail(regB.devVerificationToken!);
+  if (regB.devVerificationToken) {
+    svc.verifyEmail(regB.devVerificationToken);
+  }
   const ctxB0 = svc.authenticateToken(regB.sessionToken);
   const onboardB = svc.onboardRestaurant(ctxB0, {
     name: 'Beta Bistro',
@@ -143,7 +147,9 @@ test('Trial eligibility prevents duplicate free trial after account deletion', (
     mobile: '+91 98888 77777',
     password: 'Password@123',
   });
-  svc.verifyEmail(reg.devVerificationToken!);
+  if (reg.devVerificationToken) {
+    svc.verifyEmail(reg.devVerificationToken);
+  }
   const ctx = svc.authenticateToken(reg.sessionToken);
 
   const first = svc.onboardRestaurant(ctx, {

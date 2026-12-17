@@ -54,9 +54,20 @@ export function RegisterPage({ onAuthenticated }: { onAuthenticated: (me: MePayl
     try {
       const res = await apiRequest<{
         sessionToken: string;
+        autoVerified?: boolean;
         devVerificationToken?: string;
       }>('/auth/register', { method: 'POST', body: form });
       setInMemoryToken(res.sessionToken);
+
+      const me = await apiRequest<MePayload>('/auth/me');
+      onAuthenticated(me);
+
+      // Direct sign-in: if auto-verified, proceed straight into restaurant setup
+      if (res.autoVerified || me.user.emailVerifiedAt) {
+        navigate('/onboarding');
+        return;
+      }
+
       if (res.devVerificationToken) {
         setDevToken(res.devVerificationToken);
         setVerifyCode(res.devVerificationToken);
@@ -226,15 +237,19 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated: (me: MePayload
             </Button>
           </form>
 
-          {demoAccountsEnabled && (
             <div className="pt-4 border-t border-[#E5E0D8] dark:border-[#2E2A26] space-y-2.5">
-              <div className="text-xs font-medium text-[#635D56] dark:text-[#A8A096]">
-                Development Demo Accounts (Isolated Tenants)
+              <div className="flex items-center justify-between text-xs font-medium text-[#635D56] dark:text-[#A8A096]">
+                <span>1-Click Direct Sign In (Demo Workspaces)</span>
+                <Link href="/admin" className="text-[#C2410C] dark:text-[#EA580C] hover:underline font-semibold">
+                  Super Admin →
+                </Link>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
+                  type="button"
+                  disabled={loading}
                   onClick={() => doLogin('owner@spicecourtyard.in', 'DemoPass@2026')}
                 >
                   Tenant A · Owner
@@ -242,6 +257,8 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated: (me: MePayload
                 <Button
                   variant="secondary"
                   size="sm"
+                  type="button"
+                  disabled={loading}
                   onClick={() => doLogin('owner@dakshincoastal.in', 'DemoPass@2026')}
                 >
                   Tenant B · Owner
@@ -249,6 +266,8 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated: (me: MePayload
                 <Button
                   variant="secondary"
                   size="sm"
+                  type="button"
+                  disabled={loading}
                   onClick={() => doLogin('waiter@spicecourtyard.in', 'DemoPass@2026')}
                 >
                   Tenant A · Waiter
@@ -256,13 +275,14 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated: (me: MePayload
                 <Button
                   variant="secondary"
                   size="sm"
+                  type="button"
+                  disabled={loading}
                   onClick={() => doLogin('chef@spicecourtyard.in', 'DemoPass@2026')}
                 >
                   Tenant A · Chef KDS
                 </Button>
               </div>
             </div>
-          )}
         </Panel>
       </div>
     </div>

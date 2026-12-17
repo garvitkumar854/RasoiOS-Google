@@ -1,12 +1,12 @@
 import express, { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
-import { contactSupportSchema } from '../../../packages/shared/src/schemas';
-import { BillingCycle, RestaurantStatus, StaffRole } from '../../../packages/shared/src/types';
-import { generateId } from './crypto';
-import { AuthContext, DomainError, domainService } from './domainService';
-import { realtimeBus } from './realtime';
-import { store } from './store';
-import { checkSupabaseHealth, getSupabaseConfig } from './supabase';
+import { contactSupportSchema } from '../../../packages/shared/src/schemas.js';
+import { BillingCycle, RestaurantStatus, StaffRole } from '../../../packages/shared/src/types.js';
+import { generateId } from './crypto.js';
+import { AuthContext, DomainError, domainService } from './domainService.js';
+import { realtimeBus } from './realtime.js';
+import { store } from './store.js';
+import { checkSupabaseHealth, getSupabaseConfig } from './supabase.js';
 
 const SESSION_COOKIE_NAME = 'rasoios_session';
 
@@ -140,6 +140,8 @@ export function createApiRouter(): express.Router {
       const sbHealth = await checkSupabaseHealth();
       const state = store.getState();
       const demoAccountsEnabled = state.users.some((u) => u.normalizedEmail === 'owner@spicecourtyard.in');
+      const webServiceUrl = process.env.WEB_SERVICE_URL || null;
+
       res.json({
         ok: true,
         adapter: sbConfig.mode,
@@ -149,6 +151,43 @@ export function createApiRouter(): express.Router {
         setupPending: sbHealth.setupPending,
         syncError: sbHealth.error || store.getLastSyncError(),
         demoAccountsEnabled,
+        services: {
+          app: { role: 'primary', status: 'online' },
+          web: {
+            bound: Boolean(webServiceUrl),
+            urlConfigured: Boolean(webServiceUrl),
+          },
+        },
+      });
+    })
+  );
+
+  router.get(
+    '/services/status',
+    wrap(async (_req, res) => {
+      const webServiceUrl = process.env.WEB_SERVICE_URL || null;
+      let webReachable = false;
+      let error: string | null = null;
+      if (webServiceUrl) {
+        try {
+          const resp = await fetch(new URL('/', webServiceUrl), { method: 'HEAD' });
+          webReachable = resp.ok;
+        } catch (err) {
+          webReachable = false;
+          error = err instanceof Error ? err.message : 'Unreachable';
+        }
+      }
+      res.json({
+        service: 'app',
+        status: 'online',
+        bindings: {
+          web: {
+            env: 'WEB_SERVICE_URL',
+            configured: Boolean(webServiceUrl),
+            reachable: webReachable,
+            error,
+          },
+        },
       });
     })
   );

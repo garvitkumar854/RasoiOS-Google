@@ -126,6 +126,18 @@ export function SuperAdminPage({ route }: { route: string }) {
               <Button type="submit" className="w-full">
                 {claimStatus?.configured ? 'Access Super Admin Console' : 'Claim & Initialize Super Admin'}
               </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full text-xs text-[#635D56] dark:text-[#A8A096]"
+                onClick={() => {
+                  setEmail('admin@rasoios.in');
+                  setPasscode('AdminPass@2026');
+                }}
+              >
+                Auto-fill Suggested Admin Credentials
+              </Button>
             </form>
           </Panel>
         </div>

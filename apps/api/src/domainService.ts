@@ -1,11 +1,11 @@
-import Decimal from 'decimal.js';
+import { Decimal } from 'decimal.js';
 import QRCode from 'qrcode';
 import {
   calculateBillTotals,
   calculateLineTotalInr,
   addInr,
-} from '../../../packages/shared/src/money';
-import { getPermissionsForRole, hasPermission, TenantPermission } from '../../../packages/shared/src/rbac';
+} from '../../../packages/shared/src/money.js';
+import { getPermissionsForRole, hasPermission, TenantPermission } from '../../../packages/shared/src/rbac.js';
 import {
   categorySchema,
   createBillSchema,
@@ -22,7 +22,7 @@ import {
   settingsUpdateSchema,
   tableSchema,
   updateOrderStatusSchema,
-} from '../../../packages/shared/src/schemas';
+} from '../../../packages/shared/src/schemas.js';
 import {
   AuditLog,
   Bill,
@@ -44,11 +44,11 @@ import {
   SubscriptionPlan,
   SubscriptionStatus,
   User,
-} from '../../../packages/shared/src/types';
-import { buildTenantBackupArchive, executeSafeTenantRestore, parseAndVerifyBackupArchive } from './backupService';
-import { generateId, generateOpaqueToken, hashPassword, sha256Hex, verifyPassword } from './crypto';
-import { realtimeBus } from './realtime';
-import { DataStoreManager, store as defaultStore } from './store';
+} from '../../../packages/shared/src/types.js';
+import { buildTenantBackupArchive, executeSafeTenantRestore, parseAndVerifyBackupArchive } from './backupService.js';
+import { generateId, generateOpaqueToken, hashPassword, sha256Hex, verifyPassword } from './crypto.js';
+import { realtimeBus } from './realtime.js';
+import { DataStoreManager, store as defaultStore } from './store.js';
 
 export class DomainError extends Error {
   statusCode: number;
@@ -125,19 +125,22 @@ export class DomainService {
       );
     }
 
+    const hasEmailProvider = Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
     const verificationToken = generateOpaqueToken(18);
+    const nowIso = new Date().toISOString();
     const user: User = {
       id: generateId(),
       normalizedEmail,
       name: data.name,
       mobile: data.mobile,
       passwordHash: hashPassword(data.password),
-      emailVerifiedAt: null,
+      // Auto-verify if no external email provider is configured so user signs in directly
+      emailVerifiedAt: !hasEmailProvider ? nowIso : null,
       verificationToken,
       resetToken: null,
       resetTokenExpiresAt: null,
       isPlatformAdmin: false,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
     };
     this.state.users.push(user);
 
@@ -146,18 +149,17 @@ export class DomainService {
       tokenHash: sha256Hex(rawSessionToken),
       userId: user.id,
       activeRestaurantId: null,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
       expiresAt: new Date(Date.now() + 7 * 86400_000).toISOString(),
     });
     this.persist();
 
-    const hasEmailProvider = Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
     return {
       user: this.toSafeUser(user),
       sessionToken: rawSessionToken,
+      autoVerified: !hasEmailProvider,
       emailProviderConfigured: hasEmailProvider,
-      // Returned when no external SMTP/Resend provider is configured yet so signup verification does not lock out onboarding
-      devVerificationToken: !hasEmailProvider ? verificationToken : undefined,
+      devVerificationToken: hasEmailProvider ? undefined : verificationToken,
     };
   }
 
