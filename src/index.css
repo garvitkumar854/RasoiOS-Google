@@ -1,21 +1,23 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
 @import '@fontsource-variable/noto-sans-devanagari';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Every colour in the app comes from here. See docs/DESIGN_SYSTEM.md. */
+/* Every colour, shadow and motion in the app comes from here. See docs/DESIGN_SYSTEM.md. */
 :root {
-  --canvas: #faf9f7;
+  --canvas: #f8f7f4;
   --surface: #ffffff;
   --sunken: #f3f0eb;
-  --line: #e5e0d8;
-  --ink: #1a1816;
-  --soft: #635d56;
+  --line: #e8e3db;
+  --line-strong: #d6cfc4;
+  --ink: #171411;
+  --soft: #66605a;
   --brand: #c2410c;
   --brand-strong: #9a3412;
-  --brand-tint: #fdf0e9;
+  --brand-tint: #fdf1ea;
+  --brand-glow: #f97316;
   --on-brand: #ffffff;
   --good: #15803d;
   --good-tint: #ecf8f0;
@@ -26,19 +28,27 @@
   --chart-1: #c2410c;
   --chart-2: #00897b;
   --chart-3: #7c6bd6;
+  --elev-1: 0 1px 2px rgb(23 20 17 / 0.05);
+  --elev-2: 0 1px 3px rgb(23 20 17 / 0.06), 0 1px 2px -1px rgb(23 20 17 / 0.05);
+  --elev-3: 0 8px 20px -6px rgb(23 20 17 / 0.1), 0 2px 6px -2px rgb(23 20 17 / 0.05);
+  --elev-4: 0 24px 48px -16px rgb(23 20 17 / 0.22), 0 6px 16px -6px rgb(23 20 17 / 0.08);
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light;
 }
 
 .dark {
-  --canvas: #121110;
-  --surface: #1b1917;
-  --sunken: #24211e;
-  --line: #34302b;
+  --canvas: #0f0e0d;
+  --surface: #181614;
+  --sunken: #211e1b;
+  --line: #2e2a26;
+  --line-strong: #403a34;
   --ink: #f5f2ed;
-  --soft: #a8a096;
+  --soft: #a59d93;
   --brand: #f0743a;
   --brand-strong: #f58a57;
-  --brand-tint: #35200f;
+  --brand-tint: #33200f;
+  --brand-glow: #f97316;
   --on-brand: #1a0d05;
   --good: #4ade80;
   --good-tint: #12291a;
@@ -49,6 +59,10 @@
   --chart-1: #e8632b;
   --chart-2: #1d9e8f;
   --chart-3: #8b7be0;
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --elev-2: 0 1px 3px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --elev-3: 0 10px 24px -8px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --elev-4: 0 28px 56px -16px rgb(0 0 0 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.05);
   color-scheme: dark;
 }
 
@@ -57,11 +71,13 @@
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
   --color-soft: var(--soft);
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
   --color-brand-tint: var(--brand-tint);
+  --color-brand-glow: var(--brand-glow);
   --color-on-brand: var(--on-brand);
   --color-good: var(--good);
   --color-good-tint: var(--good-tint);
@@ -69,33 +85,111 @@
   --color-warn-tint: var(--warn-tint);
   --color-bad: var(--bad);
   --color-bad-tint: var(--bad-tint);
-  --font-sans: 'Geist Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
-  --animate-in: in 160ms ease-out;
-  --animate-up: up 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  @keyframes in {
-    from { opacity: 0; }
-  }
-  @keyframes up {
-    from { opacity: 0; transform: translateY(12px); }
-  }
+  --shadow-xs: var(--elev-1);
+  --shadow-sm: var(--elev-2);
+  --shadow-md: var(--elev-3);
+  --shadow-lg: var(--elev-4);
+  --shadow-xl: var(--elev-4);
+  --font-sans: 'Inter Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --animate-in: fade-in 180ms var(--ease-fluid);
+  --animate-out: fade-out 140ms ease-in forwards;
+  --animate-up: rise 280ms var(--ease-fluid) both;
+  --animate-pop: pop 220ms var(--ease-fluid);
+  --animate-pop-out: pop-out 140ms ease-in forwards;
+  --animate-sheet: sheet 340ms var(--ease-spring);
+  --animate-sheet-out: sheet-out 220ms ease-in forwards;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-ring: ring 1.8s var(--ease-fluid) infinite;
+  --animate-ring-bell: ring-bell 1.2s ease-in-out 2;
+}
+
+/* Kept outside @theme so every one is always in the stylesheet, also those used only in [animation:...] classes. */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.96) translateY(4px); }
+}
+@keyframes pop-out {
+  to { opacity: 0; transform: scale(0.97); }
+}
+@keyframes sheet {
+  from { transform: translateY(100%); }
+}
+@keyframes sheet-out {
+  to { transform: translateY(100%); }
+}
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 45%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes grow {
+  from { transform: scaleY(0); }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+}
+@keyframes ring-bell {
+  0%, 60%, 100% { transform: rotate(0); }
+  10%, 30%, 50% { transform: rotate(-12deg); }
+  20%, 40% { transform: rotate(12deg); }
 }
 
 @layer base {
   * {
     border-color: var(--line);
   }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
   body {
     background: var(--canvas);
     color: var(--ink);
     font-family: var(--font-sans);
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
   h1, h2 {
-    font-family: var(--font-display);
     text-wrap: balance;
   }
-  button:not(:disabled), [role='button'], summary, select {
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--brand) 22%, transparent);
+  }
+  button:not(:disabled), [role='button'], summary, select, label[for] {
     cursor: pointer;
   }
   :focus-visible {
@@ -107,13 +201,52 @@
     input, select, textarea { font-size: 16px !important; }
   }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+    *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   }
 }
 
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
+}
+
+/* The app background: a faint warm glow at the top of the page. */
+@utility bg-app {
+  background:
+    radial-gradient(60rem 22rem at 50% -8rem, color-mix(in oklab, var(--brand-glow) 7%, transparent), transparent 70%),
+    var(--canvas);
+}
+
+/* Lists that arrive one row after another. Set --i on each row. */
+@utility stagger {
+  animation: rise 360ms var(--ease-fluid) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+}
+
+@utility shimmer {
+  background: linear-gradient(90deg, var(--sunken) 30%, color-mix(in oklab, var(--sunken) 55%, var(--surface)) 50%, var(--sunken) 70%);
+  background-size: 300% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* A raised card that lifts a little under the pointer. */
+@utility lift {
+  transition: transform 200ms var(--ease-fluid), box-shadow 200ms var(--ease-fluid), border-color 200ms;
+  &:hover { transform: translateY(-2px); box-shadow: var(--elev-3); }
+}
+
+@utility text-gradient {
+  background: linear-gradient(100deg, var(--brand-strong), var(--brand) 45%, var(--brand-glow));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Faint grid lines that fade out, used behind the website hero. */
+@utility bg-grid {
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, black, transparent 75%);
 }
 
 /* Only the receipt or QR sheet is printed (src/lib/print.ts opens it in its own frame). */

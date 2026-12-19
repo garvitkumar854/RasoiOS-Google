@@ -4,8 +4,8 @@ import { formatDateTime, inr } from './format';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Prints HTML from a hidden frame, so the app itself is never printed. */
-function printHtml(css: string, body: string) {
+/** Prints HTML from a hidden frame, so the app itself is never printed. Waits for images and fonts. */
+export async function printHtml(css: string, body: string) {
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.append(frame);
@@ -13,12 +13,10 @@ function printHtml(css: string, body: string) {
   doc.open();
   doc.write(`<!doctype html><meta charset="utf-8"><title>Print</title><style>*{box-sizing:border-box;margin:0}body{font-family:system-ui,sans-serif;color:#000}${css}</style>${body}`);
   doc.close();
-  const images = [...doc.images].map((i) => i.decode().catch(() => {}));
-  void Promise.all(images).then(() => {
-    frame.contentWindow!.onafterprint = () => frame.remove();
-    frame.contentWindow!.focus();
-    frame.contentWindow!.print();
-  });
+  await Promise.all([...[...doc.images].map((i) => i.decode().catch(() => {})), doc.fonts.ready]);
+  frame.contentWindow!.onafterprint = () => frame.remove();
+  frame.contentWindow!.focus();
+  frame.contentWindow!.print();
 }
 
 /** Opens any UPI app with the amount filled in. */
@@ -29,7 +27,7 @@ export async function printReceipt(bill: Bill, order: Pick<Order, 'items'>, rest
   const row = (a: string, b: string, cls = '') => `<div class="r ${cls}"><span>${a}</span><span>${b}</span></div>`;
   const due = bill.total - bill.paid;
   const qr = s.upi_id && due > 0 ? await QRCode.toDataURL(upiLink(s.upi_id, restaurant.name, due, bill.bill_number), { margin: 1, width: 220 }) : '';
-  printHtml(
+  await printHtml(
     `@page{size:${s.receipt_width}mm auto;margin:0}body{width:${s.receipt_width}mm;padding:4mm;font-size:${s.receipt_width === 58 ? 11 : 12}px;line-height:1.4}
      h1{font-size:1.35em}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:8px}.r span:last-child{white-space:nowrap}.s{font-size:.9em;padding-left:8px}
      hr{border:0;border-top:1px dashed #000;margin:6px 0}.t{font-weight:700;font-size:1.2em}img{width:34mm;display:block;margin:4px auto}`,
@@ -44,17 +42,3 @@ export async function printReceipt(bill: Bill, order: Pick<Order, 'items'>, rest
 }
 
 export const tableUrl = (slug: string, token: string) => `${location.origin}/r/${slug}/table/${token}`;
-
-/** A4 sheet of table cards, six to a page. */
-export async function printQrCards(restaurantName: string, slug: string, tables: { number: string; name: string; qr_token: string }[]) {
-  const cards = await Promise.all(
-    tables.map(async (t) => {
-      const svg = await QRCode.toString(tableUrl(slug, t.qr_token), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' });
-      return `<div class="card"><b>${esc(restaurantName)}</b>${svg}<h1>${esc(t.number)}</h1><div>${esc(t.name)}</div><small>Scan to see the menu and order</small></div>`;
-    })
-  );
-  printHtml(
-    `@page{size:A4;margin:10mm}body{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.card{border:1px solid #bbb;border-radius:4mm;padding:6mm;text-align:center;height:85mm;break-inside:avoid;display:flex;flex-direction:column;align-items:center;justify-content:space-between}svg{width:42mm;height:42mm}h1{font-size:22px}`,
-    cards.join('')
-  );
-}

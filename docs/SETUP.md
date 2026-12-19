@@ -15,6 +15,14 @@ Follow the parts in order. If you already run version 1, do all of them. For a b
 
 Button names in the Supabase and Vercel dashboards change from time to time. If one looks different, look for the closest name.
 
+### Already running version 2?
+
+You only need the newest pieces:
+
+1. In Supabase → **SQL Editor**, run `supabase/migrations/0005_features_calls.sql` once. It adds plan features, the call-waiter button and QR card designs.
+2. On your computer, run `npm install`. The fonts changed, so new packages are needed.
+3. Deploy as usual (part 6), then go through the new items at the end of part 7.
+
 ## 1. Database
 
 You can use the same Supabase project as version 1. The new tables sit beside the old one, and version 1 keeps working.
@@ -27,9 +35,9 @@ You can use the same Supabase project as version 1. The new tables sit beside th
    ```
 
 2. In the SQL Editor, open a new query, paste the whole of `supabase/migrations/0001_schema.sql` and press **Run**. Supabase may warn that the query makes destructive changes. That is expected: the script moves unused tables from very old builds into `legacy_unused`. It does not touch `rasoios_app_state`.
-3. Do the same with `0002_security.sql`, `0003_operations.sql` and `0004_reports_admin.sql`, in that order.
+3. Do the same with `0002_security.sql`, `0003_operations.sql`, `0004_reports_admin.sql` and `0005_features_calls.sql`, in that order.
 
-**You should see** "Success. No rows returned" four times, and new tables such as `restaurants` and `orders` in **Table Editor**.
+**You should see** "Success. No rows returned" five times, and new tables such as `restaurants` and `orders` in **Table Editor**.
 
 Each file runs completely or not at all. If one fails, nothing from it was saved: fix the cause and run that file again. Never run a file that already succeeded.
 
@@ -142,6 +150,9 @@ Use a test restaurant, on a real phone and a computer. Some of this could only b
 - [ ] Add a waiter account and sign in with it
 - [ ] Make a backup and download it
 - [ ] After moving from version 1: an old owner signs in with their old password, and an old printed QR code opens the right table
+- [ ] On the phone, tap **Call waiter** and choose "Ask for the bill". The computer chimes and the table glows. Press **On my way**: within about 15 seconds the phone says "On the way"
+- [ ] Upload a logo: the crop window opens, you can drag and zoom, and the saved logo shows the part you chose
+- [ ] Tables → **QR cards**: try two designs, print one page (or save it as PDF) and scan a printed code
 
 If the kitchen does not update by itself, look at **Live** at the top of the screen and see "Common problems" in [OPERATIONS.md](OPERATIONS.md).
 
@@ -159,7 +170,7 @@ After two or three weeks without problems:
    When this list is empty, or you are happy to give those people a new password, continue.
 3. Delete `scripts/migrate-v1.ts`, `scripts/v1-transform.ts`, `tests/migration.test.ts`, `tests/fixtures/`, `server/legacyPassword.ts` and the `migrate:v1` line in `package.json`.
 4. In `server/app.ts`, delete `legacyLogin`, its import and its `case` line, and the `legacy_credentials` line in `setTemporaryPassword`. In `scripts/create-admin.ts`, delete the `legacy_credentials` line. In `tests/database.test.ts`, delete the line that mentions `legacy_credentials`. In `src/lib/session.tsx`, let `signIn` show "Incorrect email or password." straight after the first try.
-5. Add `supabase/migrations/0005_remove_legacy.sql` and run it. Keep the old data until you are sure:
+5. Add the next migration file, such as `supabase/migrations/0006_remove_legacy.sql`, and run it. Keep the old data until you are sure:
 
    ```sql
    drop table public.legacy_credentials;

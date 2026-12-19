@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import type { Restaurant, RestaurantSettings } from '../../../shared/types';
 import { ImagePicker } from '../../components/ImagePicker';
 import { Button, Input, Loaded, Notice, PageHeader, Section, Segmented, Select, Switch, Textarea, Toggle } from '../../components/ui';
+import { PlanLock } from '../../components/Upgrade';
 import { useAction, useRestaurant } from '../../lib/data';
 import { removeImage } from '../../lib/media';
 import { useSession, useWorkspace } from '../../lib/session';
@@ -143,15 +144,25 @@ const COLOURS = ['#C2410C', '#B91C1C', '#A16207', '#15803D', '#0F766E', '#1D4ED8
 
 function QrForm({ settings: s }: Props) {
   const { settings } = useSave();
-  const [on, setOn] = useState({ qr_ordering_enabled: s.qr_ordering_enabled, require_guest_phone: s.require_guest_phone });
+  const { has } = useWorkspace();
+  const [on, setOn] = useState({ qr_ordering_enabled: s.qr_ordering_enabled, require_guest_phone: s.require_guest_phone, waiter_call_enabled: s.waiter_call_enabled });
   const [color, setColor] = useState(s.brand_color);
   return (
     <Form title="QR menu" busy={settings.isPending} onSubmit={(e) => settings.mutate({ ...on, brand_color: color, menu_notice: values(e)('notice') })}>
       <div className="space-y-4 sm:col-span-2">
         <Switch label="Accept QR orders" hint="Turn off during a rush. Guests can still read the menu." checked={on.qr_ordering_enabled} onChange={(v) => setOn({ ...on, qr_ordering_enabled: v })} />
         <Switch label="Ask for a phone number" hint="Guests cannot order without one." checked={on.require_guest_phone} onChange={(v) => setOn({ ...on, require_guest_phone: v })} />
+        {has('waiter_call') ? (
+          <Switch label="Call-waiter button" hint="Guests can ask for a waiter, water, cutlery or the bill. Staff hear a sound and see the table." checked={on.waiter_call_enabled} onChange={(v) => setOn({ ...on, waiter_call_enabled: v })} />
+        ) : (
+          <div className="flex items-center justify-between gap-4 text-sm">
+            <span><span className="font-medium">Call-waiter button</span><span className="block text-xs text-soft">Guests ask for a waiter, water or the bill from their phone.</span></span>
+            <PlanLock feature="waiter_call" />
+          </div>
+        )}
         <div>
-          <p className="mb-2 text-sm font-medium">Menu colour</p>
+          <p className="mb-2 flex items-center gap-2 text-sm font-medium">Menu colour {!has('branding') && <PlanLock feature="branding" />}</p>
+          {!has('branding') && <p className="-mt-1 mb-2 text-xs text-soft">You can choose it now. Guests see it once your plan includes your brand.</p>}
           <div className="flex flex-wrap items-center gap-2">
             {COLOURS.map((c) => (
               <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={c.toLowerCase() === color.toLowerCase()} onClick={() => setColor(c)} className="size-9 rounded-full ring-offset-2 ring-offset-surface aria-pressed:ring-2 aria-pressed:ring-ink" style={{ background: c }} />

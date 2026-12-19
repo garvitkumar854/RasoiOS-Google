@@ -1,4 +1,5 @@
-import { PointerEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import { CSSProperties, PointerEvent, ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../lib/format';
 
 /** Small SVG charts. A chart library would add more download than the rest of the app's screens together. */
@@ -32,6 +33,7 @@ const PAD = { top: 12, right: 12, bottom: 24, left: 48 };
 export function TimeChart({ points, format, axis, type = 'line', name }: { points: Point[]; format: (n: number) => string; axis: (n: number) => string; type?: 'line' | 'bar'; name: string }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
+  const fade = useId();
   const max = niceMax(Math.max(0, ...points.map((p) => p.value)));
   const w = Math.max(50, width - PAD.left - PAD.right);
   const h = H - PAD.top - PAD.bottom;
@@ -80,8 +82,14 @@ export function TimeChart({ points, format, axis, type = 'line', name }: { point
         ))}
         {type === 'line' ? (
           <>
-            <path d={`${line}L${x(points.length - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill="var(--chart-1)" opacity={0.1} />
-            <path d={line} fill="none" stroke="var(--chart-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <defs>
+              <linearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="var(--chart-1)" stopOpacity={0.22} />
+                <stop offset="1" stopColor="var(--chart-1)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <path d={`${line}L${x(points.length - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill={`url(#${fade})`} className="animate-in" />
+            <path d={line} fill="none" stroke="var(--chart-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="[stroke-dasharray:1] [animation:draw_900ms_var(--ease-fluid)_both]" />
             {at && hover !== null && (
               <>
                 <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={y(0)} stroke="var(--soft)" opacity={0.5} />
@@ -101,6 +109,8 @@ export function TimeChart({ points, format, axis, type = 'line', name }: { point
                   d={`M${left},${y(0)}V${top + r}Q${left},${top} ${left + r},${top}H${left + thick - r}Q${left + thick},${top} ${left + thick},${top + r}V${y(0)}Z`}
                   fill="var(--chart-1)"
                   opacity={hover === null || hover === i ? 1 : 0.45}
+                  className="origin-bottom [transform-box:fill-box] [animation:grow_600ms_var(--ease-fluid)_both] transition-opacity"
+                  style={{ animationDelay: `${Math.min(i, 24) * 18}ms` }}
                 />
               )
             );
@@ -155,25 +165,48 @@ export function RankedBars({ rows, format }: { rows: { label: string; value: num
               <b className="font-medium">{format(r.value)}</b> <span className="text-soft">{r.note}</span>
             </span>
           </div>
-          <div className="h-1.5 rounded-r" style={{ width: `${(r.value / max) * 100}%`, background: 'var(--chart-1)' }} />
+          <div className="h-1.5 rounded-full bg-sunken">
+            <div className="h-full origin-left rounded-full [animation:grow-x_700ms_var(--ease-fluid)_both]" style={{ width: `${(r.value / max) * 100}%`, background: 'var(--chart-1)' }} />
+          </div>
         </li>
       ))}
     </ol>
   );
 }
 
-export function Stat({ label, value, note, tone, icon, className }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'good' | 'bad' | 'warn'; icon?: ReactNode; className?: string }) {
+/** A key number with an icon, a note and, optionally, a small trend line under it. */
+export function Stat({ label, value, note, tone, icon, trend, className, style }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'good' | 'bad' | 'warn'; icon?: ReactNode; trend?: number[]; className?: string; style?: CSSProperties }) {
   return (
-    <div className={cn('rounded-xl border bg-surface p-4', className)}>
-      <div className="flex items-center justify-between gap-2 text-sm text-soft [&_svg]:size-4">
+    <div style={style} className={cn('relative overflow-hidden rounded-2xl border bg-surface p-4 shadow-xs', className)}>
+      <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-soft">
         {label}
-        {icon}
+        {icon && <span className="grid size-8 place-items-center rounded-lg bg-sunken text-ink/70 [&_svg]:size-4">{icon}</span>}
       </div>
-      <div className="mt-1.5 text-2xl font-semibold tracking-tight">{value}</div>
-      {note && <div className={cn('mt-1 text-xs', tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : 'text-soft')}>{note}</div>}
+      <div className="mt-2 font-display text-[26px] leading-8 font-bold tracking-tight tabular-nums">{value}</div>
+      {note && <div className={cn('mt-1 flex items-center gap-1 text-xs', tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : 'text-soft')}>{note}</div>}
+      {trend && trend.some((v) => v > 0) && <Sparkline values={trend} />}
     </div>
   );
 }
+
+/** A tiny trend line with no axis. The numbers are always written beside it. */
+export function Sparkline({ values }: { values: number[] }) {
+  const max = Math.max(...values, 1);
+  const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * 100},${30 - (v / max) * 26}`).join(' ');
+  return (
+    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="mt-3 h-8 w-full [animation:reveal_900ms_var(--ease-fluid)_both]" aria-hidden>
+      <polyline points={pts} fill="none" stroke="var(--chart-1)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** An arrow and the change in words, for a stat note. */
+export const Delta = ({ text, tone }: { text: string; tone?: 'good' | 'bad' }) => (
+  <>
+    {tone === 'good' ? <ArrowUpRight className="size-3.5" /> : tone === 'bad' ? <ArrowDownRight className="size-3.5" /> : null}
+    {text}
+  </>
+);
 
 /** "12% more than yesterday", or nothing when there is nothing to compare with. */
 export function change(now: number, before: number, than: string): { text: string; tone?: 'good' | 'bad' } {

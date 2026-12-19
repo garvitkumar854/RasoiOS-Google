@@ -1,12 +1,14 @@
-import { Check } from 'lucide-react';
+import { Check, LayoutGrid, Users } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { BillingCycle } from '../../../shared/types';
-import { Badge, Button, Input, Loaded, Segmented } from '../../components/ui';
+import { CycleSwitch } from '../../components/Plans';
+import { Badge, Button, Input, Loaded } from '../../components/ui';
+import { FEATURES } from '../../../shared/plans';
 import { useAction, usePlans } from '../../lib/data';
 import { cn, inr } from '../../lib/format';
 import { useSession } from '../../lib/session';
-import { planLimits } from '../../lib/plans';
+import { limitText } from '../../lib/plans';
 import { rpc } from '../../lib/supabase';
 import { AuthLayout } from './AuthLayout';
 
@@ -55,26 +57,31 @@ export default function Onboarding() {
     <AuthLayout wide title="Choose a plan" hint={`Step 2 of 2. ${me?.trial_available ? 'Paid plans start with a free trial. No payment details needed.' : 'Your free trial has been used, so paid plans start once we confirm your payment.'}`}>
       <Loaded query={plans}>
         {(list) => {
-          const chosen = list.find((p) => p.id === planId) ?? list.find((p) => p.code === 'STARTER') ?? list[0];
+          const shown = list.filter((p) => p.is_active);
+          const chosen = shown.find((p) => p.id === planId) ?? shown.find((p) => p.badge) ?? shown.find((p) => p.code === 'STARTER') ?? shown[0];
           return (
             <div className="space-y-5">
-              <Segmented label="Billing period" value={cycle} onChange={setCycle} options={[{ value: 'MONTHLY', label: 'Monthly' }, { value: 'YEARLY', label: 'Yearly' }]} />
+              <CycleSwitch cycle={cycle} onChange={setCycle} plans={shown} />
               <div role="radiogroup" aria-label="Plan" className="grid gap-3 sm:grid-cols-2">
-                {list.map((p) => (
-                  <label key={p.id} className={cn('cursor-pointer rounded-xl border p-4', chosen.id === p.id && 'border-brand bg-brand-tint/50 ring-1 ring-brand')}>
+                {shown.map((p) => (
+                  <label key={p.id} className={cn('relative cursor-pointer rounded-2xl border bg-surface p-4 transition-all hover:border-line-strong has-focus-visible:ring-2 has-focus-visible:ring-brand/40', chosen.id === p.id && 'border-brand bg-brand-tint/40 ring-2 ring-brand/20 hover:border-brand')}>
                     <input type="radio" name="plan" className="sr-only" checked={chosen.id === p.id} onChange={() => setPlanId(p.id)} />
                     <span className="flex items-start justify-between gap-2">
-                      <span className="font-semibold">{p.name}</span>
-                      {!p.is_free && me?.trial_available && p.trial_days > 0 && <Badge tone="good">{p.trial_days} days free</Badge>}
+                      <span className="flex items-center gap-2 font-semibold">
+                        <span className={cn('grid size-4.5 place-items-center rounded-full border-2 transition-colors', chosen.id === p.id ? 'border-brand bg-brand' : 'border-line-strong')}>{chosen.id === p.id && <Check className="size-3 text-on-brand" strokeWidth={3} />}</span>
+                        {p.name}
+                      </span>
+                      {p.badge ? <Badge tone="brand">{p.badge}</Badge> : !p.is_free && me?.trial_available && p.trial_days > 0 && <Badge tone="good">{p.trial_days} days free</Badge>}
                     </span>
-                    <span className="mt-1 block text-sm">
-                      {p.is_free ? 'Free' : `${inr(cycle === 'YEARLY' ? p.yearly_price : p.monthly_price)} / ${cycle === 'YEARLY' ? 'year' : 'month'}`}
+                    <span className="mt-2 block font-display text-xl font-bold tabular-nums">
+                      {p.is_free ? '₹0' : inr(cycle === 'YEARLY' ? p.yearly_price : p.monthly_price)}
+                      <span className="text-sm font-normal text-soft">{p.is_free ? ' forever' : cycle === 'YEARLY' ? ' / year' : ' / month'}</span>
                     </span>
-                    <span className="mt-3 block space-y-1 text-sm text-soft">
-                      {planLimits(p).map((l) => (
-                        <span key={l} className="flex items-center gap-2"><Check className="size-3.5 shrink-0" /> {l}</span>
-                      ))}
+                    <span className="mt-3 flex gap-4 text-xs text-soft">
+                      <span className="flex items-center gap-1.5"><LayoutGrid className="size-3.5" /> {limitText(p.max_tables)} tables</span>
+                      <span className="flex items-center gap-1.5"><Users className="size-3.5" /> {limitText(p.max_staff)} staff</span>
                     </span>
+                    <span className="mt-2 block text-xs text-soft">{FEATURES.filter((f) => p.features.includes(f.code)).map((f) => f.name).join(' · ')}</span>
                   </label>
                 ))}
               </div>

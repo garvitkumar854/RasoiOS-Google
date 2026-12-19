@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { billTotals } from '../shared/money';
+import { FEATURES } from '../shared/plans';
 import { ROLE_PERMISSIONS, STAFF_ROLES } from '../shared/rbac';
 import { createRestaurant, createTestDb, Fixture, order, TestDb } from './db';
 
@@ -387,4 +388,95 @@ test('a 100% offer settles the bill at once and frees the table', async () => {
   assert.deepEqual([bill.total, bill.status], [0, 'PAID']);
   const [saved] = await db.sql('select closed_at from orders where id = $1', [o.id]);
   assert.ok(saved.closed_at);
+});
+
+test('plan features in SQL match shared/plans.ts', async () => {
+  const [{ def }] = await db.sql(`select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'plans_known_features'`);
+  assert.deepEqual([...def.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort(), FEATURES.map((f) => f.code).sort());
+  const plans = await db.sql('select code, features from plans order by sort_order');
+  for (const p of plans) assert.ok(p.features.includes('qr_ordering'), p.code);
+  assert.ok(plans.find((p) => p.code === 'GROWTH').features.includes('waiter_call'));
+  assert.ok(!plans.find((p) => p.code === 'FREE_BASIC').features.includes('offers'));
+});
+
+test('features follow the plan: offers, dishes limit, QR ordering, brand colour', async () => {
+  const free = await createRestaurant(db, 'Thali Corner', 'FREE_BASIC');
+  const me = await db.call(free.owner, 'get_me');
+  const sub = me.workspaces.find((w: { restaurant_id: string }) => w.restaurant_id === free.rid).subscription;
+  assert.deepEqual([sub.features, sub.max_menu_items, 'has_kds' in sub], [['qr_ordering'], 60, false]);
+
+  const offer = (rid: string, who: string) => db.as(who, `insert into offers (restaurant_id, code, title, discount_type, discount_value, ends_at) values ($1, 'LUNCH10', 'Lunch', 'PERCENTAGE', 10, now() + interval '7 days') returning id`, [rid]);
+  await assert.rejects(offer(free.rid, free.owner), /does not include offers/);
+  await offer(a.rid, a.owner);
+
+  await db.as(free.owner, `insert into menu_items (restaurant_id, category_id, name, price) select $1, $2, 'Dish ' || n, 100 from generate_series(1, 59) n`, [free.rid, free.category]);
+  await assert.rejects(db.as(free.owner, `insert into menu_items (restaurant_id, category_id, name, price) values ($1, $2, 'One more', 100)`, [free.rid, free.category]), /up to 60 dishes/);
+
+  await db.sql(`update restaurant_settings set brand_color = '#1D4ED8' where restaurant_id in ($1, $2)`, [free.rid, a.rid]);
+  assert.equal((await db.call('anon', 'get_public_menu', free.slug)).restaurant.brand_color, null, 'no branding on the free plan');
+  assert.equal((await db.call('anon', 'get_public_menu', a.slug)).restaurant.brand_color, '#1D4ED8');
+
+  await db.sql(`update plans set features = '{}' where code = 'FREE_BASIC'`);
+  try {
+    const t = await db.call('anon', 'get_qr_table', free.slug, free.token);
+    assert.deepEqual([t.accepting_orders, t.can_call, t.branded], [false, false, false]);
+    await assert.rejects(db.call('anon', 'place_qr_order', free.slug, free.token, order(free)), /not/i);
+  } finally {
+    await db.sql(`update plans set features = '{qr_ordering}' where code = 'FREE_BASIC'`);
+  }
+});
+
+test('guests can call a waiter; staff see it live and answer it', async () => {
+  await db.sql('delete from realtime.messages');
+  const t = await db.call('anon', 'get_qr_table', a.slug, a.token);
+  assert.deepEqual([t.can_call, t.branded, t.calls], [true, true, []]);
+
+  let calls = await db.call('anon', 'call_waiter', a.slug, a.token, 'WATER');
+  assert.deepEqual(calls.map((c: { kind: string; status: string }) => [c.kind, c.status]), [['WATER', 'OPEN']]);
+  const id = calls[0].id;
+  const sent = await db.sql(`select topic from realtime.messages where event = 'call'`);
+  assert.deepEqual(sent.map((m) => m.topic), [`restaurant:${a.rid}`]);
+
+  // Quick repeat taps change nothing; asking again after a minute reminds the staff.
+  await db.call('anon', 'call_waiter', a.slug, a.token, 'WATER');
+  assert.equal((await db.sql('select repeats from service_calls where id = $1', [id]))[0].repeats, 0);
+  await db.sql(`update service_calls set updated_at = now() - interval '2 minutes' where id = $1`, [id]);
+  await db.call('anon', 'call_waiter', a.slug, a.token, 'WATER');
+  assert.equal((await db.sql('select repeats from service_calls where id = $1', [id]))[0].repeats, 1);
+
+  // Who can see and answer it.
+  assert.equal((await db.as(a.staff.WAITER, 'select id from service_calls where restaurant_id = $1', [a.rid])).length, 1);
+  assert.equal((await db.as(a.staff.CHEF, 'select id from service_calls')).length, 0);
+  assert.equal((await db.as(b.owner, 'select id from service_calls')).length, 0);
+  await assert.rejects(db.call(a.staff.CHEF, 'answer_call', id, false), denied);
+  await assert.rejects(db.call(b.owner, 'answer_call', id, true), denied);
+  await assert.rejects(db.call('anon', 'answer_call', id, true), /permission/);
+  await db.call(a.staff.WAITER, 'answer_call', id, false);
+  assert.equal((await db.call('anon', 'get_qr_calls', a.slug, a.token))[0].status, 'ACKNOWLEDGED');
+  await db.call(a.staff.WAITER, 'answer_call', id, true);
+  assert.deepEqual(await db.call('anon', 'get_qr_calls', a.slug, a.token), []);
+  const [done] = await db.sql('select answered_by, closed_at from service_calls where id = $1', [id]);
+  assert.equal(done.answered_by, a.staff.WAITER);
+  assert.ok(done.closed_at);
+
+  // A guest can take a call back, but only one from their own table; and cannot flood the staff.
+  calls = await db.call('anon', 'call_waiter', a.slug, a.token, 'BILL');
+  assert.equal((await db.call('anon', 'cancel_qr_call', b.slug, b.token, calls[0].id)).length, 0);
+  assert.equal((await db.call('anon', 'get_qr_calls', a.slug, a.token)).length, 1);
+  assert.deepEqual(await db.call('anon', 'cancel_qr_call', a.slug, a.token, calls[0].id), []);
+  for (let i = 0; i < 4; i++) {
+    const [c] = await db.call('anon', 'call_waiter', a.slug, a.token, 'CUTLERY');
+    await db.call('anon', 'cancel_qr_call', a.slug, a.token, c.id);
+  }
+  await assert.rejects(db.call('anon', 'call_waiter', a.slug, a.token, 'WAITER'), /have been told/);
+  await assert.rejects(db.call('anon', 'call_waiter', a.slug, a.token, 'SHOUT'), /Choose/);
+  await assert.rejects(db.call('anon', 'call_waiter', a.slug, 'wrong-token', 'WAITER'));
+
+  // Off in Settings, or not in the plan.
+  await db.sql('update restaurant_settings set waiter_call_enabled = false where restaurant_id = $1', [b.rid]);
+  assert.equal((await db.call('anon', 'get_qr_table', b.slug, b.token)).can_call, false);
+  await assert.rejects(db.call('anon', 'call_waiter', b.slug, b.token, 'WAITER'), /not available/);
+  await db.sql('update restaurant_settings set waiter_call_enabled = true where restaurant_id = $1', [b.rid]);
+  const starter = await createRestaurant(db, 'Chai Point', 'STARTER');
+  await assert.rejects(db.call('anon', 'call_waiter', starter.slug, starter.token, 'WAITER'), /not available/);
 });

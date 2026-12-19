@@ -1,66 +1,82 @@
-import { Check } from 'lucide-react';
+import { ArrowRight, Building2, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { BillingCycle } from '../../../shared/types';
-import { buttonClass, Card, Loaded, Segmented, Skeleton } from '../../components/ui';
+import { CycleSwitch, PlanCard, PlanCompare, PlanGrid } from '../../components/Plans';
+import { buttonClass, Loaded, Skeleton } from '../../components/ui';
 import { usePlans } from '../../lib/data';
-import { cn, inr } from '../../lib/format';
-import { planLimits } from '../../lib/plans';
+import { Accent, Faq, SectionHead } from './parts';
 
 const QUESTIONS = [
   { q: 'What happens when the trial ends?', a: 'You choose a plan. If you do nothing, the workspace becomes read-only after a few extra days. You can still see and export everything.' },
   { q: 'How do I pay?', a: 'Choose a plan inside RasoiOS and you will see our payment details. The plan starts once we confirm the payment. Nothing is charged automatically.' },
   { q: 'Is there a commission on orders or payments?', a: 'No. Guests pay you directly in cash, by card or to your UPI ID.' },
-  { q: 'Can I change plans later?', a: 'Yes, at any time from the Subscription page.' },
+  { q: 'Can I change plans later?', a: 'Yes, at any time from the Subscription page. Your menu, tables and history stay as they are.' },
+  { q: 'What if I need more tables than my plan allows?', a: 'Move up a plan, or talk to us about a custom plan for several outlets.' },
 ];
 
 export default function Pricing() {
   const plans = usePlans();
   const [cycle, setCycle] = useState<BillingCycle>('MONTHLY');
   return (
-    <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <h1 className="text-4xl font-bold">Pricing</h1>
-          <p className="mt-2 text-soft">A flat price for each restaurant. Every plan includes QR ordering and GST billing.</p>
+    <div className="relative isolate">
+      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[32rem] bg-[radial-gradient(55%_60%_at_50%_0%,var(--brand-glow),transparent)] opacity-70" />
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <div className="mx-auto max-w-2xl animate-up text-center">
+          <p className="text-sm font-semibold text-brand">Pricing</p>
+          <h1 className="mt-2 text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+            Simple plans that <Accent>grow</Accent> with you
+          </h1>
+          <p className="mt-4 text-lg text-soft">One flat price per restaurant. No commission on orders, and no card needed to start.</p>
+          <div className="mt-8 flex justify-center">
+            <CycleSwitch cycle={cycle} onChange={setCycle} plans={plans.data} />
+          </div>
         </div>
-        <Segmented label="Billing period" value={cycle} onChange={setCycle} options={[{ value: 'MONTHLY', label: 'Monthly' }, { value: 'YEARLY', label: 'Yearly' }]} />
-      </div>
-      <div className="mt-10">
-        <Loaded query={plans} skeleton={<Skeleton className="h-96" />}>
-          {(list) => (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {list.map((p) => {
-                const yearly = cycle === 'YEARLY';
-                const saved = p.monthly_price * 12 - p.yearly_price;
-                return (
-                  <Card key={p.id} className={cn('flex flex-col p-6', p.code === 'STARTER' && 'border-brand')}>
-                    <h2 className="text-lg font-semibold">{p.name}</h2>
-                    <p className="mt-1 min-h-10 text-sm text-soft">{p.tagline}</p>
-                    <p className="mt-5 text-3xl font-semibold tracking-tight">{p.is_free ? 'Free' : inr(yearly ? p.yearly_price : p.monthly_price)}</p>
-                    <p className="text-sm text-soft">{p.is_free ? 'No end date' : yearly ? `a year${saved > 0 ? `, ${inr(saved)} less than monthly` : ''}` : 'a month'}</p>
-                    <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                      {planLimits(p).map((l) => <li key={l} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-good" /> {l}</li>)}
-                    </ul>
-                    <Link to="/register" className={buttonClass(p.code === 'STARTER' ? 'primary' : 'secondary', 'md', 'mt-8 w-full')}>{p.is_free ? 'Start free' : p.trial_days ? `Try free for ${p.trial_days} days` : 'Create account'}</Link>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </Loaded>
-      </div>
-      <section className="mt-16 max-w-3xl">
-        <h2 className="text-2xl font-bold">Questions</h2>
-        <div className="mt-5 divide-y border-y">
-          {QUESTIONS.map((x) => (
-            <details key={x.q} className="group py-4">
-              <summary className="flex items-center justify-between font-medium">{x.q}<span className="text-xl text-soft transition-transform group-open:rotate-45" aria-hidden>+</span></summary>
-              <p className="mt-2 text-soft">{x.a}</p>
-            </details>
-          ))}
+        <div className="mt-12">
+          <Loaded query={plans} skeleton={<div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[32rem] rounded-3xl" />)}</div>}>
+            {(all) => {
+              const list = all.filter((p) => p.is_active);
+              return (
+                <>
+                  <PlanGrid
+                    plans={list}
+                    render={(p, prev) => (
+                      <PlanCard
+                        plan={p}
+                        prev={prev}
+                        cycle={cycle}
+                        featured={Boolean(p.badge)}
+                        action={
+                          <Link to="/register" className={buttonClass(p.badge ? 'primary' : 'secondary', 'lg', 'w-full')}>
+                            {p.is_free ? 'Start free' : p.trial_days ? `Try free for ${p.trial_days} days` : 'Get started'}
+                          </Link>
+                        }
+                      />
+                    )}
+                  />
+                  <div className="mt-6 flex flex-wrap items-center gap-5 rounded-3xl border bg-linear-to-r from-sunken/80 to-surface p-6 shadow-xs">
+                    <span className="grid size-12 place-items-center rounded-2xl bg-ink text-surface"><Building2 className="size-6" /></span>
+                    <div className="min-w-60 flex-1">
+                      <h2 className="font-semibold">Several outlets or a hotel?</h2>
+                      <p className="text-sm text-soft">We will set up a custom plan with the limits, features and price that fit how you work.</p>
+                    </div>
+                    <Link to="/contact" className={buttonClass('secondary')}>Talk to us <ArrowRight /></Link>
+                  </div>
+                  <p className="mt-6 flex items-center justify-center gap-2 text-center text-sm text-soft"><ShieldCheck className="size-4 shrink-0 text-good" /> No commission, no setup fee. Change or cancel your plan at any time.</p>
+                  <section className="mt-24">
+                    <SectionHead center eyebrow="Side by side" title="Compare every feature" className="mb-8" />
+                    <PlanCompare plans={list} />
+                  </section>
+                </>
+              );
+            }}
+          </Loaded>
         </div>
-      </section>
+        <section className="mx-auto mt-24 max-w-3xl">
+          <SectionHead center eyebrow="Good to know" title="Questions" />
+          <Faq items={QUESTIONS} />
+        </section>
+      </div>
     </div>
   );
 }

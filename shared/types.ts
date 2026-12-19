@@ -1,4 +1,5 @@
 import type { Totals } from './money.js';
+import type { Feature } from './plans.js';
 import type { Permission, StaffRole } from './rbac.js';
 
 /** Row shapes as they come from the database. Names match supabase/migrations/0001_schema.sql. */
@@ -37,10 +38,10 @@ export interface Workspace {
     plan_id: string;
     plan_name: string;
     is_free: boolean;
-    has_kds: boolean;
-    has_backups: boolean;
+    features: Feature[];
     max_tables: number | null;
     max_staff: number | null;
+    max_menu_items: number | null;
     requested_plan_id: string | null;
   };
 }
@@ -62,8 +63,9 @@ export interface Plan {
   trial_days: number;
   max_tables: number | null;
   max_staff: number | null;
-  has_kds: boolean;
-  has_backups: boolean;
+  max_menu_items: number | null;
+  features: Feature[];
+  badge: string;
   is_free: boolean;
   is_active: boolean;
   sort_order: number;
@@ -101,7 +103,38 @@ export interface RestaurantSettings {
   menu_notice: string;
   qr_ordering_enabled: boolean;
   opening_hours: Record<string, [string, string]>;
+  waiter_call_enabled: boolean;
+  qr_design: QrDesign;
 }
+
+/** Saved choices for printed table cards. Every field is optional. */
+export interface QrDesign {
+  template?: string;
+  headline?: string;
+  note?: string;
+  color?: string;
+  show_logo?: boolean;
+  wifi_name?: string;
+  wifi_password?: string;
+}
+
+export type CallKind = 'WAITER' | 'BILL' | 'WATER' | 'CUTLERY';
+
+export interface ServiceCall {
+  id: string;
+  restaurant_id: string;
+  table_id: string;
+  table_label: string;
+  kind: CallKind;
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'DONE';
+  repeats: number;
+  created_at: string;
+  updated_at: string;
+  answered_at: string | null;
+  closed_at: string | null;
+}
+
+export type GuestCall = Pick<ServiceCall, 'id' | 'kind' | 'status' | 'created_at'>;
 
 export interface Category {
   id: string;
@@ -284,7 +317,7 @@ export interface PlatformSettings {
 // -------------------------------------------------- results of SQL functions
 
 export interface PublicMenu {
-  restaurant: Pick<Restaurant, 'name' | 'slug' | 'description' | 'city' | 'logo_path'> & { brand_color: string; menu_notice: string };
+  restaurant: Pick<Restaurant, 'name' | 'slug' | 'description' | 'city' | 'logo_path'> & { brand_color: string | null; menu_notice: string };
   categories: Pick<Category, 'id' | 'name' | 'name_hi'>[];
   items: Omit<MenuItem, 'restaurant_id' | 'is_available' | 'sort_order'>[];
 }
@@ -298,6 +331,10 @@ export interface QrTable {
   sgst_percent: number;
   service_charge_percent: number;
   accepting_orders: boolean;
+  can_call: boolean;
+  /** False on plans without the branding feature, which show "Powered by RasoiOS". */
+  branded: boolean;
+  calls: GuestCall[];
 }
 
 export interface GuestOrder {

@@ -26,16 +26,24 @@ export function mediaUrl(path: string | null | undefined, thumb = false): string
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
   new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('This image could not be processed.'))), type, quality));
 
-async function encode(source: ImageBitmap, size: number, maxKb: number, lossless: boolean): Promise<Blob> {
+/** A square part of the photo, in the photo's own pixels, chosen in the crop dialog. */
+export interface Crop {
+  x: number;
+  y: number;
+  size: number;
+}
+
+async function encode(source: ImageBitmap, size: number, maxKb: number, lossless: boolean, crop?: Crop): Promise<Blob> {
+  const [sx, sy, sw, sh] = crop ? [crop.x, crop.y, crop.size, crop.size] : [0, 0, source.width, source.height];
   let edge = size;
   for (;;) {
-    const scale = Math.min(1, edge / Math.max(source.width, source.height));
+    const scale = Math.min(1, edge / Math.max(sw, sh));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(source.width * scale));
-    canvas.height = Math.max(1, Math.round(source.height * scale));
+    canvas.width = Math.max(1, Math.round(sw * scale));
+    canvas.height = Math.max(1, Math.round(sh * scale));
     const ctx = canvas.getContext('2d')!;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     if (lossless) return toBlob(canvas, 'image/png');
     // Browsers that cannot write WebP return PNG instead; those use JPEG on a white background.
     const webp = (await toBlob(canvas, 'image/webp', 0.8)).type === 'image/webp';
@@ -52,23 +60,28 @@ async function encode(source: ImageBitmap, size: number, maxKb: number, lossless
   }
 }
 
-export async function compressImage(file: File, kind: ImageKind): Promise<{ full: Blob; thumb: Blob | null }> {
+/** Checks the file before the crop dialog opens, so problems show at once. */
+export function checkImage(file: File) {
   if (!file.type.startsWith('image/')) throw new Error('Please choose an image.');
   if (file.size > 25 * 1024 * 1024) throw new Error('That image is too large. Choose one under 25 MB.');
+}
+
+export async function compressImage(file: File, kind: ImageKind, crop?: Crop): Promise<{ full: Blob; thumb: Blob | null }> {
+  checkImage(file);
   const source = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => {
     throw new Error('This image type is not supported here. Try a JPG or PNG.');
   });
   try {
     const { size, maxKb, thumb } = PRESETS[kind];
-    return { full: await encode(source, size, maxKb, kind === 'qr'), thumb: thumb ? await encode(source, 240, 10, false) : null };
+    return { full: await encode(source, size, maxKb, kind === 'qr', crop), thumb: thumb ? await encode(source, 240, 10, false, crop) : null };
   } finally {
     source.close();
   }
 }
 
 /** Uploads into a folder the database allows, and returns the path to save on the record. */
-export async function uploadImage(file: File, kind: ImageKind, folder: string): Promise<string> {
-  const { full, thumb } = await compressImage(file, kind);
+export async function uploadImage(file: File, kind: ImageKind, folder: string, crop?: Crop): Promise<string> {
+  const { full, thumb } = await compressImage(file, kind, crop);
   const ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' }[full.type] ?? 'webp';
   const path = `${folder}/${crypto.randomUUID()}.${ext}`;
   // Every upload has a new name, so browsers can keep it for a year.

@@ -1,4 +1,4 @@
-import { ShoppingBag, Volume2, VolumeOff } from 'lucide-react';
+import { Volume2, VolumeOff } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 import { Link } from 'react-router';
 import type { Order, OrderStatus } from '../../../shared/types';
@@ -11,6 +11,7 @@ import { useLive } from '../../lib/live';
 import { useWorkspace } from '../../lib/session';
 import { OrderDialog, useOrderActions } from './OrderDialog';
 import { SearchBox } from './TakeOrder';
+import { Illustration } from '../../components/Illustration';
 
 type Filter = 'all' | 'new' | 'cooking' | 'ready' | 'served';
 const FILTER: Record<Filter, { label: string; has: OrderStatus[] }> = {
@@ -73,7 +74,7 @@ function OpenOrders({ onOpen }: { onOpen: (id: string) => void }) {
                         </span>
                         <span className="flex gap-2">
                           <Button size="sm" variant="secondary" onClick={() => onOpen(o.id)}>Open</Button>
-                          {step && <Button size="sm" disabled={status.isPending} onClick={() => status.mutate({ id: o.id, to: step.to })}>{step.label}</Button>}
+                          {step && <Button size="sm" onClick={() => status.mutate({ id: o.id, to: step.to })}>{step.label}</Button>}
                         </span>
                       </div>
                     </Card>
@@ -81,7 +82,7 @@ function OpenOrders({ onOpen }: { onOpen: (id: string) => void }) {
                 })}
               </div>
             ) : (
-              <Empty icon={<ShoppingBag />} title={filter === 'all' ? 'No open orders' : 'None right now'}>New orders from QR codes and waiters appear here on their own.</Empty>
+              <Empty art={<Illustration name="plate" />} title={filter === 'all' ? 'No open orders' : 'None right now'}>New orders from QR codes and waiters appear here on their own.</Empty>
             )}
           </>
         );
@@ -112,7 +113,7 @@ function History({ onOpen }: { onOpen: (id: string) => void }) {
               <Pager page={page} more={rows.length > PAGE} onChange={setPage} />
             </>
           ) : (
-            <Empty title="No orders found">Older orders are archived to Backups. Their bills stay on the Billing page.</Empty>
+            <Empty art={<Illustration name="search" />} title="No orders found">Older orders are archived to Backups. Their bills stay on the Billing page.</Empty>
           )
         }
       </Loaded>

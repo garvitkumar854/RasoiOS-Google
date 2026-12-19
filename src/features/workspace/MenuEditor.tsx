@@ -10,6 +10,7 @@ import { useWorkspace } from '../../lib/session';
 import { run, supabase } from '../../lib/supabase';
 import { ItemForm } from './ItemForm';
 import { SearchBox } from './TakeOrder';
+import { Illustration } from '../../components/Illustration';
 
 const REFRESH = ['items', 'dashboard'];
 const nextOrder = (rows: { sort_order: number }[] = []) => Math.max(0, ...rows.map((r) => r.sort_order)) + 1;
@@ -63,7 +64,7 @@ export default function MenuEditor() {
         {({ cats, all }) => {
           if (!cats.length)
             return (
-              <Empty icon={<UtensilsCrossed />} title="Start with a category" action={!readOnly && <Button onClick={() => setCat('new')}>Add a category</Button>}>
+              <Empty art={<Illustration name="menu" />} title="Start with a category" action={!readOnly && <Button onClick={() => setCat('new')}>Add a category</Button>}>
                 For example Starters, Mains or Drinks. Then add items with a photo and price.
               </Empty>
             );
@@ -155,7 +156,7 @@ export default function MenuEditor() {
                     )}
                   </section>
                 ))}
-                {!groups.length && <Empty title="Nothing matches">Try another word.</Empty>}
+                {!groups.length && <Empty art={<Illustration name="search" />} title="Nothing matches">Try another word.</Empty>}
               </div>
               {picked && (
                 <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-2xl animate-up flex-wrap items-center gap-2 rounded-xl border bg-surface p-3 shadow-lg lg:bottom-6">

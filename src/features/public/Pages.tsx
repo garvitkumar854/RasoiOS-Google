@@ -1,35 +1,44 @@
+import { BarChart3, Check, ChefHat, ConciergeBell, QrCode, ReceiptText } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { buttonClass } from '../../components/ui';
+import { Accent } from './parts';
 
 /** Pages that are only text. Edit the words here. */
 
-const FEATURES: { title: string; points: string[] }[] = [
-  { title: 'QR menu and ordering', points: ['A separate code for every table', 'Photos, sizes, add-ons and notes', 'English and Hindi names', 'Veg-only filter and search', 'Your logo and colour', 'Opening hours, and a pause button for busy evenings'] },
-  { title: 'Orders and kitchen', points: ['New orders appear at once, with a sound', 'Waiting time on every ticket', 'Totals by dish, so you can cook together', 'Waiters order from any phone', 'Cancel with a reason', 'Mark items sold out in one tap'] },
-  { title: 'Billing', points: ['CGST, SGST and service charge', 'Offer codes with dates and minimum order', 'Cash, UPI and card, or a mix', 'UPI QR with the exact amount', '58 mm and 80 mm receipts', 'Invoice numbers without gaps'] },
-  { title: 'Running the business', points: ['Today compared with yesterday and last week', 'Busy hours and best sellers', 'Exports for your accountant', 'Roles for managers, cashiers, waiters and chefs', 'Repeat customers', 'Backups you can download and restore'] },
+const FEATURES: { title: string; icon: typeof QrCode; points: string[] }[] = [
+  { title: 'QR menu and ordering', icon: QrCode, points: ['A separate code for every table', 'Photos, sizes, add-ons and notes', 'English and Hindi names', 'Veg-only filter and search', 'Your logo and colour', 'Opening hours, and a pause button for busy evenings'] },
+  { title: 'Call the waiter', icon: ConciergeBell, points: ['Waiter, water, cutlery or the bill in one tap', 'A chime and the table number for staff', 'Guests see when someone is on the way', 'Reminders if nobody answers', 'Turn it off any time in Settings', 'Calling tables glow on the floor view'] },
+  { title: 'Orders and kitchen', icon: ChefHat, points: ['New orders appear at once, with a sound', 'Waiting time on every ticket', 'Totals by dish, so you can cook together', 'Waiters order from any phone', 'Cancel with a reason', 'Mark items sold out in one tap'] },
+  { title: 'Billing', icon: ReceiptText, points: ['CGST, SGST and service charge', 'Offer codes with dates and minimum order', 'Cash, UPI and card, or a mix', 'UPI QR with the exact amount', '58 mm and 80 mm receipts', 'Invoice numbers without gaps'] },
+  { title: 'Running the business', icon: BarChart3, points: ['Today compared with yesterday and last week', 'Busy hours and best sellers', 'Exports for your accountant', 'Roles for managers, cashiers, waiters and chefs', 'Repeat customers', 'Backups you can download and restore'] },
 ];
 
 export const Features = () => (
-  <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-    <h1 className="text-4xl font-bold">Features</h1>
-    <p className="mt-2 max-w-xl text-soft">It runs in the browser on the phones, tablets and computers you already have.</p>
-    <div className="mt-10 divide-y border-y">
+  <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+    <div className="max-w-2xl animate-up">
+      <p className="text-sm font-semibold text-brand">Features</p>
+      <h1 className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">Everything a busy floor <Accent>needs</Accent></h1>
+      <p className="mt-4 text-lg text-soft">It runs in the browser on the phones, tablets and computers you already have.</p>
+    </div>
+    <div className="mt-12 grid gap-4 md:grid-cols-2">
       {FEATURES.map((f) => (
-        <section key={f.title} className="grid gap-5 py-8 md:grid-cols-[16rem_1fr]">
-          <h2 className="text-xl font-semibold">{f.title}</h2>
-          <ul className="grid gap-x-8 gap-y-2.5 text-soft sm:grid-cols-2">{f.points.map((p) => <li key={p}>{p}</li>)}</ul>
+        <section key={f.title} className="rounded-3xl border bg-surface p-6 shadow-xs">
+          <h2 className="flex items-center gap-3 text-xl font-bold"><span className="grid size-10 place-items-center rounded-xl bg-brand-tint text-brand"><f.icon className="size-5" /></span>{f.title}</h2>
+          <ul className="mt-5 grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2">{f.points.map((p) => <li key={p} className="flex gap-2 text-soft"><Check className="mt-0.5 size-4 shrink-0 text-good" /> {p}</li>)}</ul>
         </section>
       ))}
     </div>
-    <Link to="/register" className={buttonClass('primary', 'lg', 'mt-10')}>Create an account</Link>
+    <div className="mt-10 flex flex-wrap gap-3">
+      <Link to="/register" className={buttonClass('primary', 'lg')}>Start free</Link>
+      <Link to="/pricing" className={buttonClass('secondary', 'lg')}>Compare plans</Link>
+    </div>
   </div>
 );
 
 const Article = ({ title, updated, children }: { title: string; updated?: string; children: ReactNode }) => (
-  <article className="mx-auto max-w-2xl px-4 py-14 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_p]:mt-3 [&_p]:leading-relaxed [&_p]:text-soft">
-    <h1 className="text-4xl font-bold">{title}</h1>
+  <article className="mx-auto max-w-2xl px-4 py-16 sm:px-6 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-semibold [&_p]:mt-3 [&_p]:leading-relaxed [&_p]:text-soft">
+    <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1>
     {updated && <p className="text-sm">Last updated {updated}</p>}
     {children}
   </article>

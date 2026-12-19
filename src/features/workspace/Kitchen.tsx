@@ -1,4 +1,4 @@
-import { ChefHat, Maximize, Volume2, VolumeOff, X } from 'lucide-react';
+import { Maximize, Volume2, VolumeOff, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { Order, OrderStatus } from '../../../shared/types';
@@ -8,6 +8,8 @@ import { cn } from '../../lib/format';
 import { useLive } from '../../lib/live';
 import { useWorkspace } from '../../lib/session';
 import { CancelDialog, useOrderActions } from './OrderDialog';
+import { Upgrade } from '../../components/Upgrade';
+import { Illustration } from '../../components/Illustration';
 
 const COLUMNS: { key: string; label: string; has: OrderStatus[] }[] = [
   { key: 'new', label: 'New', has: ['PENDING'] },
@@ -26,22 +28,18 @@ function useClock() {
 }
 
 export default function Kitchen() {
-  const { subscription, can } = useWorkspace();
+  const { has } = useWorkspace();
   const { orders, error, refetch, sound, setSound } = useLive();
   const [tab, setTab] = useState('new');
   const [view, setView] = useState<'orders' | 'items'>('orders');
   const [cancelling, setCancelling] = useState<Order | null>(null);
   const now = useClock();
 
-  if (!subscription.has_kds)
+  if (!has('kitchen'))
     return (
-      <Empty
-        icon={<ChefHat />}
-        title="The kitchen board is part of the paid plans"
-        action={<div className="flex gap-2"><Link to="/app/orders" className={buttonClass('secondary')}>Use the Orders page</Link>{can('subscription:manage') && <Link to="/app/subscription" className={buttonClass()}>See plans</Link>}</div>}
-      >
-        On the free plan you can still move every order along from the Orders page.
-      </Empty>
+      <Upgrade feature="kitchen" extra={<Link to="/app/orders" className={buttonClass('secondary')}>Use the Orders page</Link>}>
+        Orders appear on one board with a sound and a timer. On your plan you can still move every order along from the Orders page
+      </Upgrade>
     );
 
   return (
@@ -100,7 +98,7 @@ function Ticket({ order: o, now, onCancel }: { order: Order; now: number; onCanc
       <OrderLines items={o.items} prices={false} className="text-base" />
       {o.notes && <p className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-sm font-medium text-warn">{o.notes}</p>}
       {step && (
-        <Button size="lg" variant={o.status === 'READY' ? 'secondary' : 'primary'} className="mt-4 w-full" loading={status.isPending} onClick={() => status.mutate({ id: o.id, to: step.to })}>
+        <Button size="lg" variant={o.status === 'READY' ? 'secondary' : 'primary'} className="mt-4 w-full" onClick={() => status.mutate({ id: o.id, to: step.to })}>
           {step.label}
         </Button>
       )}
@@ -120,7 +118,7 @@ function ItemCounts({ orders }: { orders: Order[] }) {
       counts.set(name, row);
     }
   const rows = [...counts.values()].sort((a, b) => b.n - a.n);
-  if (!rows.length) return <Empty icon={<ChefHat />} title="Nothing to cook" />;
+  if (!rows.length) return <Empty art={<Illustration name="plate" />} title="Nothing to cook">New orders appear here with a sound.</Empty>;
   return (
     <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
       {rows.map((r) => (

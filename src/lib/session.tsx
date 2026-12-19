@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import type { Feature } from '../../shared/plans';
 import type { Permission } from '../../shared/rbac';
 import type { Me, Workspace } from '../../shared/types';
 import { api, rpc, supabase } from './supabase';
@@ -68,6 +69,8 @@ export function useWorkspace() {
     ...workspace,
     rid: workspace.restaurant_id,
     can: (p: Permission) => workspace.permissions.includes(p),
+    /** Whether the plan includes a feature. */
+    has: (f: Feature) => workspace.subscription.features.includes(f),
     readOnly: state === 'EXPIRED' || state === 'CANCELLED',
   };
 }

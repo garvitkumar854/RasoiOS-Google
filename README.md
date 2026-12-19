@@ -1,6 +1,6 @@
 # RasoiOS
 
-Restaurant software for India: table QR ordering, waiter orders, a live kitchen board, GST billing, UPI, cash and card payments, reports, and an admin area to run it as a subscription business.
+Restaurant software for India: table QR ordering, guests calling a waiter from their phone, waiter orders, a live kitchen board, GST billing, UPI, cash and card payments, printable QR card designs, reports, and an admin area to run it as a subscription business with plans by limits and features.
 
 **Built with** React, Vite and Tailwind on Vercel, and Supabase for the database, sign-in, images and live updates.
 

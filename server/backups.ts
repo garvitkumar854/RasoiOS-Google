@@ -110,7 +110,7 @@ export async function dailyJob() {
   let backups = 0;
   let archived = 0;
 
-  const restaurants = ok(await db.from('restaurants').select('id, subscriptions(plans!subscriptions_plan_id_fkey(has_backups))').eq('status', 'ACTIVE')) as any[];
+  const restaurants = ok(await db.from('restaurants').select('id, subscriptions(plans!subscriptions_plan_id_fkey(features))').eq('status', 'ACTIVE')) as any[];
   const weekAgo = new Date(Date.now() - 6.5 * 86_400_000).toISOString();
   const recent = new Set(ok(await db.from('backups').select('restaurant_id').eq('kind', 'AUTO').gt('created_at', weekAgo).limit(1000)).map((b) => b.restaurant_id));
   // A few each day rather than all at once.
@@ -119,7 +119,7 @@ export async function dailyJob() {
     if (Date.now() > deadline) break;
     try {
       archived += await archiveOrders(r.id);
-      if (backups < perDay && !recent.has(r.id) && r.subscriptions?.plans?.has_backups) {
+      if (backups < perDay && !recent.has(r.id) && r.subscriptions?.plans?.features?.includes('backups')) {
         await createBackup(r.id, 'AUTO', null);
         backups++;
       }

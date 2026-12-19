@@ -1,17 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
-import { Download, UsersRound } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 import type { Customer } from '../../../shared/types';
 import { Pager } from '../../components/Pager';
 import { Button, Card, Empty, Loaded, PageHeader } from '../../components/ui';
+import { Upgrade } from '../../components/Upgrade';
 import { downloadCsv } from '../../lib/csv';
 import { PAGE, useAction } from '../../lib/data';
 import { formatDate } from '../../lib/format';
 import { useWorkspace } from '../../lib/session';
 import { run, supabase } from '../../lib/supabase';
 import { SearchBox } from './TakeOrder';
+import { Illustration } from '../../components/Illustration';
 
-export default function Customers() {
+function CustomersScreen() {
   const { rid, slug, can } = useWorkspace();
   const [page, setPage] = useState(0);
   const [find, setFind] = useState('');
@@ -60,10 +62,22 @@ export default function Customers() {
               <Pager page={page} more={rows.length > PAGE} onChange={setPage} />
             </>
           ) : (
-            <Empty icon={<UsersRound />} title={text ? 'Nobody matches' : 'No customers yet'}>Ask for a phone number when you take an order, or turn it on for QR orders in Settings.</Empty>
+            <Empty art={<Illustration name={text ? 'search' : 'table'} />} title={text ? 'Nobody matches' : 'No customers yet'}>Ask for a phone number when you take an order, or turn it on for QR orders in Settings.</Empty>
           )
         }
       </Loaded>
+    </>
+  );
+}
+
+/** Shown only on plans that include customers. */
+export default function Customers() {
+  const { has } = useWorkspace();
+  if (has('customers')) return <CustomersScreen />;
+  return (
+    <>
+      <PageHeader title="Customers" />
+      <Upgrade feature="customers">See every guest who left a phone number, how often they visit and when they last came</Upgrade>
     </>
   );
 }

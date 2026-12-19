@@ -32,6 +32,33 @@ Other choices in the same place: extend the trial, send a notification, suspend,
 
 Changing a plan in **Admin → Plans** shows on the website at once. If you lower a limit, restaurants above it keep what they have but cannot add more.
 
+### What each plan includes
+
+Every plan has three limits (tables, staff accounts, dishes; empty means unlimited) and a set of features you switch on or off in **Admin → Plans**:
+
+| Feature | When it is off |
+|---|---|
+| QR ordering | Guests can read the menu but not order from the phone |
+| Live kitchen board | The Kitchen screen shows an upgrade note. Orders still work from the Orders screen |
+| Call-waiter button | The button is hidden on the QR menu |
+| Offers and discount codes | New offers cannot be made. Offers already made keep working until they end or are switched off |
+| Customer list | The Customers screen shows an upgrade note |
+| Full reports and exports | Reports show an upgrade note, and the dashboard shows 7 days only |
+| Your brand | The QR menu uses the RasoiOS colour and shows "Powered by RasoiOS"; only the Classic and Minimal QR cards print |
+| Backups and restore | The Backups screen shows an upgrade note |
+
+Waiter ordering, GST bills, receipts, payments and today's dashboard are in every plan.
+
+When `0005_features_calls.sql` ran, the four built-in plans were renamed Free, Starter, Growth and Premium and given the features above, but **only if you had not edited them**. Prices did not change. Restaurants on the Free plan now have QR ordering only; switch more features on for Free if you want them to keep offers, customers or reports.
+
+## Guests calling a waiter
+
+Guests tap **Call waiter** on the QR menu and choose waiter, bill, water or cutlery. Staff who can see tables get a chime, a message with **On my way**, a ringing bell at the top of the screen, and a glowing table on the dashboard and the Tables screen. **On my way** tells the guest someone is coming; **Done** closes the call.
+
+- A guest who asks again after a minute reminds the staff. Quicker taps change nothing, and one table can make at most six new calls in ten minutes.
+- Calls older than three hours drop off the screens. They are deleted after 30 days.
+- To turn the button off: **Settings → QR menu → Call-waiter button**.
+
 ## Passwords
 
 No email is sent, so people get a temporary password and choose their own when they sign in.
@@ -107,7 +134,9 @@ If it misses a night, nothing breaks: the next run catches up, and end dates are
 | No sound in the kitchen | Browsers allow sound only after a tap | Tap **Sound off** once on that screen, so it changes to on |
 | "This QR code is no longer valid" | The code was replaced, or turned off for that table | Print the code again from Tables |
 | "This menu is not available" | The restaurant is suspended, or the link is wrong | Check it in Admin → Restaurants |
-| Guests can read the menu but not order | QR ordering is paused, it is outside opening hours, or the plan has ended | Settings → QR menu, Opening hours, or Subscription |
+| Guests can read the menu but not order | QR ordering is paused, it is outside opening hours, the plan has ended, or the plan does not include QR ordering | Settings → QR menu, Opening hours, Subscription, or Admin → Plans |
+| No **Call waiter** button on the QR menu | It is turned off, the plan does not include it, or the plan has ended | Settings → QR menu, or Admin → Plans |
+| "Your plan does not include …" or "Your … plan includes up to …" | The plan's features or limits | Choose a bigger plan, or change the plan in Admin → Plans |
 | New prices take a minute on guests' phones | The menu is kept for a short time to save data | Wait. The right price is always used for the order |
 | "Too many attempts" | Protection against guessing and spam | Wait 15 minutes to an hour |
 | A bill must be written off (staff meal, guest left) | | Make an offer for 100% and apply it to the bill. It closes at zero and shows as a discount in reports |

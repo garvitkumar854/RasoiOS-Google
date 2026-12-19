@@ -1,24 +1,28 @@
-import { Download, ExternalLink, Grid2x2, Pencil, Plus, Printer, QrCode, RefreshCw, Trash2 } from 'lucide-react';
+import { Download, ExternalLink, Pencil, Plus, Printer, QrCode, RefreshCw, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { toast } from 'sonner';
-import type { DiningArea, DiningTable } from '../../../shared/types';
+import type { DiningArea, DiningTable, ServiceCall } from '../../../shared/types';
 import { OrderBadge } from '../../components/order';
 import { Badge, Button, buttonClass, Confirm, Dialog, Empty, IconButton, Input, Loaded, PageHeader, Select, Switch } from '../../components/ui';
 import { useAction, useAreas, useTables } from '../../lib/data';
 import { cn, inr } from '../../lib/format';
 import { useLive } from '../../lib/live';
-import { printQrCards, tableUrl } from '../../lib/print';
+import { tableUrl } from '../../lib/print';
+import { CALL_KINDS } from '../../lib/calls';
+import { CallList } from './Calls';
+import { QrStudio } from './QrStudio';
 import { useWorkspace } from '../../lib/session';
 import { rpc, run, supabase } from '../../lib/supabase';
 import { OrderDialog } from './OrderDialog';
+import { Illustration } from '../../components/Illustration';
 
 export default function Tables() {
-  const { can, readOnly, name, slug, subscription } = useWorkspace();
+  const { can, readOnly, subscription } = useWorkspace();
   const areas = useAreas();
   const tables = useTables();
-  const { orders } = useLive();
+  const { orders, calls } = useLive();
+  const [studio, setStudio] = useState(false);
   const [adding, setAdding] = useState(false);
   const [area, setArea] = useState<DiningArea | 'new' | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -29,8 +33,8 @@ export default function Tables() {
     <>
       <PageHeader title="Tables" hint={tables.data && `${tables.data.length}${subscription.max_tables ? ` of ${subscription.max_tables}` : ''} tables`}>
         {!!tables.data?.length && (
-          <Button variant="secondary" onClick={() => void printQrCards(name, slug, tables.data).catch(() => toast.error('The QR cards could not be opened. Please try again.'))}>
-            <Printer /> Print QR cards
+          <Button variant="secondary" onClick={() => setStudio(true)}>
+            <Printer /> QR cards
           </Button>
         )}
         {edit && <Button variant="secondary" onClick={() => setArea('new')}><Plus /> Area</Button>}
@@ -46,7 +50,7 @@ export default function Tables() {
         {(d) => (
           <div className="space-y-7">
             {!d.tables.length && (
-              <Empty icon={<Grid2x2 />} title="Add your first tables" action={edit && <Button onClick={() => setAdding(true)}>Add tables</Button>}>
+              <Empty art={<Illustration name="table" />} title="Add your first tables" action={edit && <Button onClick={() => setAdding(true)}>Add tables</Button>}>
                 Each table gets its own QR code that guests scan to order.
               </Empty>
             )}
@@ -64,15 +68,20 @@ export default function Tables() {
                       {list.map((t) => {
                         const here = orders?.filter((o) => o.table_id === t.id) ?? [];
                         const ready = here.some((o) => o.status === 'READY');
+                        const asking = calls.filter((c) => c.table_id === t.id);
                         return (
                           <button
                             key={t.id}
                             onClick={() => setOpenId(t.id)}
-                            className={cn('flex min-h-28 flex-col justify-between rounded-xl border bg-surface p-3.5 text-left hover:border-brand', here.length > 0 && 'border-warn/40 bg-warn-tint', ready && 'border-good/40 bg-good-tint')}
+                            className={cn('lift flex min-h-28 flex-col justify-between rounded-2xl border bg-surface p-3.5 text-left shadow-xs hover:border-brand/40', here.length > 0 && 'border-warn/40 bg-warn-tint', ready && 'border-good/40 bg-good-tint', asking.some((c) => c.status === 'OPEN') && 'border-warn ring-2 ring-warn/25')}
                           >
                             <span className="flex w-full items-start justify-between gap-2">
                               <span className="font-display text-2xl leading-none font-bold">{t.number}</span>
-                              {!t.qr_enabled && <Badge>QR off</Badge>}
+                              {asking.length > 0 ? (
+                                <CallBadge call={asking[0]} />
+                              ) : (
+                                !t.qr_enabled && <Badge>QR off</Badge>
+                              )}
                             </span>
                             <span className="w-full text-sm">
                               {t.name && <span className="block truncate text-soft">{t.name}</span>}
@@ -100,6 +109,7 @@ export default function Tables() {
       {adding && areas.data && <AddTables areas={areas.data} tables={tables.data ?? []} onClose={() => setAdding(false)} />}
       {area && <AreaForm area={area === 'new' ? null : area} used={area !== 'new' && Boolean(tables.data?.some((t) => t.area_id === area.id))} onClose={() => setArea(null)} />}
       {open && <TableDialog table={open} areas={areas.data ?? []} edit={edit} onClose={() => setOpenId(null)} />}
+      {studio && <QrStudio onClose={() => setStudio(false)} />}
     </>
   );
 }
@@ -183,9 +193,20 @@ function AreaForm({ area, used, onClose }: { area: DiningArea | null; used: bool
   );
 }
 
+const CallBadge = ({ call }: { call: ServiceCall }) => {
+  const Icon = CALL_KINDS[call.kind].icon;
+  return (
+    <Badge tone="warn" className={cn(call.status === 'OPEN' && 'animate-ring')}>
+      <Icon /> {call.kind === 'BILL' ? 'Bill' : 'Calling'}
+    </Badge>
+  );
+};
+
 function TableDialog({ table: t, areas, edit, onClose }: { table: DiningTable; areas: DiningArea[]; edit: boolean; onClose: () => void }) {
-  const { name, slug, can } = useWorkspace();
-  const { orders } = useLive();
+  const { slug, can } = useWorkspace();
+  const { orders, calls } = useLive();
+  const asking = calls.filter((c) => c.table_id === t.id);
+  const [studio, setStudio] = useState(false);
   const here = orders?.filter((o) => o.table_id === t.id) ?? [];
   const [order, setOrder] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -198,6 +219,7 @@ function TableDialog({ table: t, areas, edit, onClose }: { table: DiningTable; a
   const remove = useAction(() => run(supabase.from('dining_tables').delete().eq('id', t.id)), { refresh: ['tables', 'dashboard'], success: 'Table removed', onDone: onClose });
 
   if (order) return <OrderDialog id={order} onClose={() => setOrder(null)} />;
+  if (studio) return <QrStudio only={t} onClose={() => setStudio(false)} />;
   if (editing)
     return (
       <Dialog open onClose={() => setEditing(false)} title={`Edit table ${t.number}`} footer={<Button type="submit" form="table" loading={save.isPending}>Save</Button>}>
@@ -239,6 +261,11 @@ function TableDialog({ table: t, areas, edit, onClose }: { table: DiningTable; a
       }
     >
       <div className="space-y-5">
+        {asking.length > 0 && (
+          <div className="rounded-2xl border border-warn/30 bg-warn-tint/40 px-4 py-1">
+            <CallList calls={asking} />
+          </div>
+        )}
         {here.length > 0 && (
           <ul className="divide-y rounded-xl border">
             {here.map((o) => (
@@ -258,7 +285,7 @@ function TableDialog({ table: t, areas, edit, onClose }: { table: DiningTable; a
             <p className="flex items-center gap-2 font-medium"><QrCode className="size-4" /> Guest QR code</p>
             <div className="flex flex-wrap gap-2">
               <a href={qr} download={`table-${t.number}.png`} className={buttonClass('secondary', 'sm')}><Download /> Download</a>
-              <Button size="sm" variant="secondary" onClick={() => void printQrCards(name, slug, [t])}><Printer /> Print</Button>
+              <Button size="sm" variant="secondary" onClick={() => setStudio(true)}><Printer /> Print card</Button>
               <a href={url} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink /> Open</a>
             </div>
             {edit && <Switch label="Guests can order with this code" checked={t.qr_enabled} disabled={save.isPending} onChange={(qr_enabled) => save.mutate({ qr_enabled })} />}

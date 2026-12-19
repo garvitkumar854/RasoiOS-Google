@@ -188,7 +188,7 @@ async function route(req: Request): Promise<Response> {
       const { restaurant_id } = z.object({ restaurant_id: z.uuid() }).parse(body);
       // Still allowed after a plan expires: the data belongs to the restaurant.
       const ws = requireWorkspace(me, restaurant_id, 'backups:manage', false);
-      if (!ws.subscription.has_backups) throw new ApiError('Your plan does not include backups.', 403);
+      if (!ws.subscription.features.includes('backups')) throw new ApiError('Your plan does not include backups.', 403);
       await limit(`backup:${restaurant_id}`, 6, 3600);
       return json(await createBackup(restaurant_id, 'MANUAL', me.profile.id), 201);
     }

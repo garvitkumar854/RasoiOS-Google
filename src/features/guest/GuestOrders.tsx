@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Check, Smartphone } from 'lucide-react';
+import { BellRing, Check, ChefHat, LucideIcon, Smartphone, UtensilsCrossed } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
@@ -31,11 +31,11 @@ export const useGuestOrders = (slug: string, token: string) =>
     },
   });
 
-const STEPS: { label: string; from: OrderStatus[] }[] = [
-  { label: 'Received', from: ['PENDING', 'ACCEPTED', 'PREPARING', 'READY', 'SERVED'] },
-  { label: 'Cooking', from: ['ACCEPTED', 'PREPARING', 'READY', 'SERVED'] },
-  { label: 'Ready', from: ['READY', 'SERVED'] },
-  { label: 'Served', from: ['SERVED'] },
+const STEPS: { label: string; icon: LucideIcon; from: OrderStatus[] }[] = [
+  { label: 'Received', icon: Check, from: ['PENDING', 'ACCEPTED', 'PREPARING', 'READY', 'SERVED'] },
+  { label: 'Cooking', icon: ChefHat, from: ['ACCEPTED', 'PREPARING', 'READY', 'SERVED'] },
+  { label: 'Ready', icon: BellRing, from: ['READY', 'SERVED'] },
+  { label: 'Served', icon: UtensilsCrossed, from: ['SERVED'] },
 ];
 
 export const GuestOrders = ({ open, onClose, orders, restaurant, refresh }: { open: boolean; onClose: () => void; orders: GuestOrder[]; restaurant: string; refresh: () => void }) => (
@@ -50,12 +50,21 @@ export const GuestOrders = ({ open, onClose, orders, restaurant, refresh }: { op
             {o.status === 'CANCELLED' && <Badge tone="bad">Cancelled</Badge>}
           </header>
           {o.status !== 'CANCELLED' && (
-            <ol className="flex gap-1.5" aria-label="Progress">
-              {STEPS.map((s) => {
+            <ol className="relative flex justify-between" aria-label="Progress">
+              <span className="absolute top-4 right-[12.5%] left-[12.5%] h-0.5 rounded-full bg-sunken" aria-hidden />
+              <span
+                className="absolute top-4 left-[12.5%] h-0.5 rounded-full bg-brand transition-[width] duration-700 ease-(--ease-fluid)"
+                style={{ width: `${(Math.max(0, STEPS.filter((s) => s.from.includes(o.status)).length - 1) / (STEPS.length - 1)) * 75}%` }}
+                aria-hidden
+              />
+              {STEPS.map((s, n) => {
                 const done = s.from.includes(o.status);
+                const now = done && !STEPS[n + 1]?.from.includes(o.status);
                 return (
-                  <li key={s.label} className={cn('flex-1 text-center text-xs', done ? 'font-medium' : 'text-soft')} aria-label={`${s.label}${done ? ', done' : ''}`}>
-                    <span className={cn('mb-1.5 block h-1.5 rounded-full', done ? 'bg-brand' : 'bg-sunken')} />
+                  <li key={s.label} className={cn('relative flex w-1/4 flex-col items-center gap-1.5 text-center text-xs', done ? 'font-medium' : 'text-soft')} aria-label={`${s.label}${done ? ', done' : ''}`}>
+                    <span className={cn('grid size-8 place-items-center rounded-full border-2 transition-colors duration-500 [&_svg]:size-4', done ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface', now && o.status !== 'SERVED' && 'animate-ring text-brand')}>
+                      <s.icon className={cn(now && o.status !== 'SERVED' && 'text-on-brand')} />
+                    </span>
                     {s.label}
                   </li>
                 );

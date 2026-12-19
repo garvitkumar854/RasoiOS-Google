@@ -23,12 +23,21 @@ const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }>> = {
 /** What the signed-in person may do with an order. The database checks the same rules. */
 export function useOrderActions() {
   const { can, readOnly } = useWorkspace();
-  const { patch } = useLive();
+  const { patch, refetch } = useLive();
   const kitchen = can('kitchen:update');
-  const status = useAction((a: { id: string; to: OrderStatus; reason?: string }) => rpc<Order>('set_order_status', { p_order_id: a.id, p_status: a.to, p_reason: a.reason ?? '' }), {
-    refresh: ['order', 'order-history', 'dashboard'],
-    onDone: patch,
-  });
+  // The card moves at once; if the database says no, the list is reloaded and the error shown.
+  const status = useAction(
+    async (a: { id: string; to: OrderStatus; reason?: string }) => {
+      if (a.to !== 'CANCELLED') patch({ id: a.id, status: a.to });
+      try {
+        return await rpc<Order>('set_order_status', { p_order_id: a.id, p_status: a.to, p_reason: a.reason ?? '' });
+      } catch (err) {
+        void refetch();
+        throw err;
+      }
+    },
+    { refresh: ['order', 'order-history', 'dashboard'], onDone: patch }
+  );
   return {
     status,
     next: (o: Order) => (readOnly || (!kitchen && !(o.status === 'READY' && can('orders:create'))) ? undefined : NEXT[o.status]),

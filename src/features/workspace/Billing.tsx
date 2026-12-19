@@ -1,4 +1,3 @@
-import { ReceiptText } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
 import type { Bill } from '../../../shared/types';
 import { BillBadge, OrderBadge, TotalRows } from '../../components/order';
@@ -10,6 +9,7 @@ import { useLive } from '../../lib/live';
 import { useWorkspace } from '../../lib/session';
 import { OrderDialog } from './OrderDialog';
 import { SearchBox } from './TakeOrder';
+import { Illustration } from '../../components/Illustration';
 
 export default function Billing() {
   const { can } = useWorkspace();
@@ -65,7 +65,7 @@ export default function Billing() {
               <Pager page={page} more={rows.length > PAGE} onChange={setPage} />
             </>
           ) : (
-            <Empty icon={<ReceiptText />} title={tab === 'unpaid' && !find ? 'Every bill is paid' : 'No bills found'} />
+            <Empty art={<Illustration name="receipt" />} title={tab === 'unpaid' && !find ? 'Every bill is paid' : 'No bills found'} />
           )
         }
       </Loaded>

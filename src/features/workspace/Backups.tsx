@@ -53,7 +53,7 @@ export default function Backups() {
       <PageHeader title="Backups" hint="Your menu, tables, customers, orders and bills in one file.">
         <input ref={file} type="file" accept=".zip,application/zip" hidden onChange={(e) => { if (e.target.files?.[0]) upload.mutate(e.target.files[0]); e.target.value = ''; }} />
         {!readOnly && <Button variant="secondary" loading={upload.isPending} onClick={() => file.current?.click()}><Upload /> Restore from a file</Button>}
-        {subscription.has_backups ? <Button loading={create.isPending} onClick={() => create.mutate()}><DatabaseBackup /> Back up now</Button> : can('subscription:manage') && <Link className={buttonClass()} to="/app/subscription">Upgrade for backups</Link>}
+        {subscription.features.includes('backups') ? <Button loading={create.isPending} onClick={() => create.mutate()}><DatabaseBackup /> Back up now</Button> : can('subscription:manage') && <Link className={buttonClass()} to="/app/subscription">Upgrade for backups</Link>}
       </PageHeader>
       <div className="mb-5"><Notice tone="neutral">A backup is also made every week. Download one from time to time and keep it outside RasoiOS. Staff accounts, passwords and photos are not inside.</Notice></div>
 

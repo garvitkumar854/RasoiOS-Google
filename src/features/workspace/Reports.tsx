@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { Bill, Report } from '../../../shared/types';
 import { change, RankedBars, SplitBar, Stat, TimeChart } from '../../components/charts';
 import { Button, Empty, Loaded, Menu, PageHeader, Section, Segmented, Skeleton } from '../../components/ui';
+import { Upgrade } from '../../components/Upgrade';
 import { downloadCsv } from '../../lib/csv';
 import { useAction } from '../../lib/data';
 import { dayIn, dayStart, formatDateTime, formatDay, inr, inrShort, plural } from '../../lib/format';
@@ -13,7 +14,7 @@ import { hourPoints, paymentParts } from './Dashboard';
 
 type Range = 'today' | '7' | '30' | '90' | 'month' | 'custom';
 
-export default function Reports() {
+function ReportsScreen() {
   const { rid, timezone, slug } = useWorkspace();
   const today = dayIn(timezone);
   const [range, setRange] = useState<Range>('7');
@@ -125,6 +126,18 @@ export default function Reports() {
           }}
         </Loaded>
       )}
+    </>
+  );
+}
+
+/** Shown only on plans that include reports. */
+export default function Reports() {
+  const { has } = useWorkspace();
+  if (has('reports')) return <ReportsScreen />;
+  return (
+    <>
+      <PageHeader title="Reports" />
+      <Upgrade feature="reports">Sales for any period, GST summaries for your accountant and CSV downloads. The dashboard still shows the last 7 days</Upgrade>
     </>
   );
 }

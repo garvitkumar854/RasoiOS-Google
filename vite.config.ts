@@ -2,6 +2,14 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
+/** Opens the connection to Supabase while the app's JavaScript is still downloading. */
+function preconnect(url: string): Plugin {
+  return {
+    name: 'preconnect',
+    transformIndexHtml: () => (url ? [{ tag: 'link', attrs: { rel: 'preconnect', href: new URL(url).origin, crossorigin: '' }, injectTo: 'head' }] : []),
+  };
+}
+
 /** Runs the same server code as Vercel under /api while developing. */
 function devApi(): Plugin {
   return {
@@ -34,11 +42,25 @@ export default defineConfig(({ mode }) => {
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_PUBLISHABLE_KEY || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
   if (key.startsWith('sb_secret_')) throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY contains the SECRET key. Use the publishable key.');
   return {
-    plugins: [react(), tailwindcss(), devApi()],
+    plugins: [react(), tailwindcss(), devApi(), preconnect(url)],
     define: {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(url),
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(key),
     },
     server: { port: 3000 },
+    build: {
+      rolldownOptions: {
+        output: {
+          // Libraries change rarely, so browsers keep them cached across our deploys.
+          codeSplitting: {
+            groups: [
+              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/ },
+              { name: 'supabase', test: /node_modules[\\/](@supabase|iceberg-js|tslib)[\\/]/ },
+              { name: 'vendor', test: /node_modules[\\/](@tanstack|@radix-ui|@floating-ui|sonner|tailwind-merge|clsx|react-remove-scroll|react-style-singleton|use-callback-ref|use-sidecar|aria-hidden|get-nonce|detect-node-es)[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
   };
 });

@@ -87,8 +87,13 @@ export function transformV1(v1: V1, now = Date.now()): Migration {
     trial_days: Math.min(90, p.trialDays),
     max_tables: limitOf(p, 'max_tables')?.limitValue ?? null,
     max_staff: limitOf(p, 'max_staff')?.limitValue ?? null,
-    has_kds: limitOf(p, 'kds_realtime')?.isEnabled ?? true,
-    has_backups: limitOf(p, 'self_backups')?.isEnabled ?? true,
+    // Same rule as supabase/migrations/0005_features_calls.sql uses for existing plans.
+    features: [
+      'qr_ordering', 'offers', 'customers', 'reports',
+      ...((limitOf(p, 'kds_realtime')?.isEnabled ?? true) ? ['kitchen'] : []),
+      ...((limitOf(p, 'self_backups')?.isEnabled ?? true) ? ['backups'] : []),
+      ...(p.isFree ? [] : ['waiter_call', 'branding']),
+    ],
     is_free: p.isFree,
     is_active: p.isActive,
     sort_order: i,

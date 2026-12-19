@@ -12,6 +12,7 @@ import { useLive } from '../../lib/live';
 import { mediaUrl } from '../../lib/media';
 import { useWorkspace } from '../../lib/session';
 import { rpc } from '../../lib/supabase';
+import { Illustration } from '../../components/Illustration';
 
 /** /app/new-order, /app/new-order?table=<id> and /app/new-order?edit=<order id> */
 export default function TakeOrder() {
@@ -41,7 +42,7 @@ function ChooseTable({ tables, orders, onChoose }: { tables: DiningTable[]; orde
         <SearchBox label="Find a table" value={find} onChange={setFind} />
       </PageHeader>
       {!tables.length && (
-        <Empty title="No tables yet" action={can('tables:write') && <Button onClick={() => void navigate('/app/tables')}>Add tables</Button>}>Orders are taken for a table, so add at least one first.</Empty>
+        <Empty art={<Illustration name="table" />} title="No tables yet" action={can('tables:write') && <Button onClick={() => void navigate('/app/tables')}>Add tables</Button>}>Orders are taken for a table, so add at least one first.</Empty>
       )}
       <div className="space-y-6">
         {areas.data?.map((a) => {
@@ -149,7 +150,7 @@ function Pad({ menu, table, editing, onBack }: { menu: MenuItem[]; table?: Dinin
             ))}
           </div>
         ) : (
-          <Empty title={menu.length ? 'Nothing matches' : 'The menu is empty'}>{menu.length ? 'Try another word or category.' : 'Add items on the Menu page first.'}</Empty>
+          <Empty art={<Illustration name={menu.length ? 'search' : 'menu'} />} title={menu.length ? 'Nothing matches' : 'The menu is empty'}>{menu.length ? 'Try another word or category.' : 'Add items on the Menu page first.'}</Empty>
         )}
       </div>
 

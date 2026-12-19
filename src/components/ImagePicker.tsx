@@ -1,8 +1,9 @@
-import { ImagePlus, Loader2, Trash2 } from 'lucide-react';
+import { ImagePlus, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from '../lib/format';
-import { ImageKind, mediaUrl, uploadImage } from '../lib/media';
+import { checkImage, Crop, ImageKind, mediaUrl, uploadImage } from '../lib/media';
+import { CropDialog } from './ImageCrop';
 import { Button } from './ui';
 
 interface Props {
@@ -16,22 +17,37 @@ interface Props {
   round?: boolean;
 }
 
+/** Choose a photo, position it in the crop dialog, and it is made small and uploaded. */
 export function ImagePicker({ label, hint, kind, folder, value, onChange, round }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const url = mediaUrl(value);
 
-  async function pick(file: File | undefined) {
-    if (!file) return;
+  async function upload(chosen: File, crop?: Crop) {
     setBusy(true);
     try {
-      onChange(await uploadImage(file, kind, folder));
+      onChange(await uploadImage(chosen, kind, folder, crop));
+      setFile(null);
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = '';
     }
+  }
+
+  function pick(chosen: File | undefined) {
+    if (input.current) input.current.value = '';
+    if (!chosen) return;
+    try {
+      checkImage(chosen);
+    } catch (err) {
+      toast.error((err as Error).message);
+      return;
+    }
+    // A UPI QR code is never cropped or squeezed, so it always scans.
+    if (kind === 'qr') void upload(chosen);
+    else setFile(chosen);
   }
 
   return (
@@ -40,13 +56,22 @@ export function ImagePicker({ label, hint, kind, folder, value, onChange, round 
         type="button"
         onClick={() => input.current?.click()}
         aria-label={url ? `Change ${label.toLowerCase()}` : `Add ${label.toLowerCase()}`}
-        className={cn('grid size-24 shrink-0 place-items-center overflow-hidden border border-dashed bg-sunken text-soft hover:border-brand hover:text-brand', round ? 'rounded-full' : 'rounded-xl')}
+        className={cn(
+          'group relative grid size-24 shrink-0 place-items-center overflow-hidden border bg-sunken text-soft transition-colors hover:border-brand hover:text-brand',
+          url ? 'border-solid' : 'border-dashed',
+          round ? 'rounded-full' : 'rounded-2xl'
+        )}
       >
-        {busy ? <Loader2 className="size-5 animate-spin" /> : url ? <img src={url} alt="" className="size-full object-cover" /> : <ImagePlus className="size-5" />}
+        {busy && !file ? <Loader2 className="size-5 animate-spin" /> : url ? <img src={url} alt="" className="size-full object-cover" /> : <ImagePlus className="size-5" />}
+        {url && !busy && (
+          <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100">
+            <Pencil className="size-4" />
+          </span>
+        )}
       </button>
       <div>
         <p className="text-sm font-medium">{label}</p>
-        <p className="text-xs text-soft">{hint ?? 'JPG, PNG or WebP. It is made smaller for you.'}</p>
+        <p className="text-xs text-soft">{hint ?? 'JPG, PNG or WebP. You can zoom and position it, and it is made smaller for you.'}</p>
         <div className="mt-2 flex gap-2">
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
             {url ? 'Change' : 'Upload'}
@@ -58,7 +83,8 @@ export function ImagePicker({ label, hint, kind, folder, value, onChange, round 
           )}
         </div>
       </div>
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
+      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      {file && <CropDialog file={file} shape={round ? 'circle' : 'square'} busy={busy} onCancel={() => setFile(null)} onDone={(crop) => void upload(file, crop)} />}
     </div>
   );
 }

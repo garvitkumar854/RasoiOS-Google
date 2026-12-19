@@ -142,11 +142,11 @@ export function ItemOptions({ item, onAdd, onClose }: { item: CartItem; onAdd: (
 }
 
 /** "Add" until the item is in the cart, then a − 1 + control. */
-export function AddControl({ name, quantity, onAdd, onRemove, soldOut }: { name: string; quantity: number; onAdd: () => void; onRemove: () => void; soldOut?: boolean }) {
+export function AddControl({ name, quantity, onAdd, onRemove, soldOut, small }: { name: string; quantity: number; onAdd: () => void; onRemove: () => void; soldOut?: boolean; small?: boolean }) {
   if (soldOut) return <Badge>Sold out</Badge>;
   if (!quantity)
     return (
-      <Button variant="secondary" size="sm" className="bg-surface font-semibold text-brand" aria-label={`Add ${name}`} onClick={onAdd}>
+      <Button variant="secondary" size="sm" className={cn('min-w-20 border-brand/25 bg-surface font-semibold text-brand shadow-sm hover:bg-brand-tint', small && 'h-8 min-w-0 px-2.5')} aria-label={`Add ${name}`} onClick={onAdd}>
         <Plus /> Add
       </Button>
     );

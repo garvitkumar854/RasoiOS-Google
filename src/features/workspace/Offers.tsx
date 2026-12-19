@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FormEvent, useState } from 'react';
 import type { Offer } from '../../../shared/types';
 import { Badge, Button, Card, Confirm, Dialog, Empty, Input, Loaded, PageHeader, Segmented, Select, Switch } from '../../components/ui';
+import { Upgrade } from '../../components/Upgrade';
 import { useAction, useCategories } from '../../lib/data';
 import { dayIn, dayStart, formatDay, inr } from '../../lib/format';
 import { useWorkspace } from '../../lib/session';
@@ -15,7 +16,7 @@ function state(o: Offer): { label: string; tone: 'good' | 'neutral' | 'warn' } {
   return { label: 'Active', tone: 'good' };
 }
 
-export default function Offers() {
+function OffersScreen() {
   const { rid, can, readOnly } = useWorkspace();
   const query = useQuery({ queryKey: ['offers', rid], queryFn: () => run<Offer[]>(supabase.from('offers').select('*').eq('restaurant_id', rid).order('ends_at', { ascending: false })) });
   const categories = useCategories();
@@ -116,5 +117,17 @@ function OfferForm({ offer, onClose }: { offer: Offer | null; onClose: () => voi
         <div className="col-span-2"><Switch label="Offer is on" checked={active} onChange={setActive} /></div>
       </form>
     </Dialog>
+  );
+}
+
+/** Shown only on plans that include offers. */
+export default function Offers() {
+  const { has } = useWorkspace();
+  if (has('offers')) return <OffersScreen />;
+  return (
+    <>
+      <PageHeader title="Offers" />
+      <Upgrade feature="offers">Run happy hours and festival discounts with codes that apply on the bill, with start and end dates</Upgrade>
+    </>
   );
 }
